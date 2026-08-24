@@ -3,7 +3,9 @@ mod manager;
 mod types;
 
 pub use manager::SshManager;
-pub use types::{AgentError, AgentVersion, Chunk, CommandOutput, ConnectionStatus, SysInfo};
+pub use types::{
+    AgentError, AgentPackage, AgentVersion, Chunk, CommandOutput, ConnectionStatus, SysInfo,
+};
 
 use sqlx::SqlitePool;
 use tauri::State;
@@ -15,6 +17,34 @@ const SETUP_SCRIPT: &str = include_str!("../../scripts/setup.sh");
 
 fn to_string_err(e: anyhow::Error) -> String {
     format!("{e:#}")
+}
+
+fn to_agent_err(e: anyhow::Error) -> AgentError {
+    AgentError::Failed(format!("{e:#}"))
+}
+
+fn ensure_connected(manager: &SshManager) -> Result<(), AgentError> {
+    if matches!(manager.status(), ConnectionStatus::Connected { .. }) {
+        Ok(())
+    } else {
+        Err(AgentError::Disconnected(
+            "no active SSH connection to this server".into(),
+        ))
+    }
+}
+
+fn check_package_id(id: &str) -> Result<(), AgentError> {
+    let safe = !id.is_empty()
+        && id.len() <= 64
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+'));
+
+    if safe {
+        Ok(())
+    } else {
+        Err(AgentError::Failed(format!("invalid package id {id:?}")))
+    }
 }
 
 #[tauri::command]
@@ -117,16 +147,11 @@ pub async fn provision_server(id: i64, manager: State<'_, SshManager>) -> Result
 
 #[tauri::command]
 pub async fn get_sysinfo(manager: State<'_, SshManager>) -> Result<SysInfo, AgentError> {
-    if !matches!(manager.status(), ConnectionStatus::Connected { .. }) {
-        return Err(AgentError::Disconnected(
-            "no active SSH connection to this server".into(),
-        ));
-    }
-
+    ensure_connected(&manager)?;
     manager
         .agent_get("/api/sysinfo")
         .await
-        .map_err(|e| AgentError::Failed(format!("{e:#}")))
+        .map_err(to_agent_err)
 }
 
 #[tauri::command]
@@ -141,14 +166,49 @@ pub async fn get_last_provision_run(
 
 #[tauri::command]
 pub async fn get_agent_version(manager: State<'_, SshManager>) -> Result<AgentVersion, AgentError> {
-    if !matches!(manager.status(), ConnectionStatus::Connected { .. }) {
-        return Err(AgentError::Disconnected(
-            "no active SSH connection to this server".into(),
-        ));
-    }
-
+    ensure_connected(&manager)?;
     manager
         .agent_get("/api/version")
         .await
-        .map_err(|e| AgentError::Failed(format!("{e:#}")))
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn get_packages(manager: State<'_, SshManager>) -> Result<Vec<AgentPackage>, AgentError> {
+    ensure_connected(&manager)?;
+    manager
+        .agent_get("/api/package")
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn resync_packages(
+    manager: State<'_, SshManager>,
+) -> Result<Vec<AgentPackage>, AgentError> {
+    ensure_connected(&manager)?;
+    manager
+        .agent_post_json("/api/package/resync")
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn install_package(id: String, manager: State<'_, SshManager>) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+    check_package_id(&id)?;
+    manager
+        .agent_post(&format!("/api/package/{id}/install"))
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn remove_package(id: String, manager: State<'_, SshManager>) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+    check_package_id(&id)?;
+    manager
+        .agent_post(&format!("/api/package/{id}/remove"))
+        .await
+        .map_err(to_agent_err)
 }

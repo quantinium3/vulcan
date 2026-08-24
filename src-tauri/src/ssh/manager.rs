@@ -319,10 +319,14 @@ impl SshManager {
         })
     }
 
-    pub async fn agent_get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
+    async fn agent_request<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        path: &str,
+    ) -> Result<Option<T>> {
         let command = format!(
             "if [ \"$(id -u)\" -eq 0 ]; then CURL=curl; else CURL=\"sudo -n curl\"; fi; \
-             $CURL -sS --fail-with-body --max-time {AGENT_TIMEOUT_SECS} \
+             $CURL -sS --fail-with-body --max-time {AGENT_TIMEOUT_SECS} -X {method} \
              --unix-socket {AGENT_SOCKET} http://localhost{path}"
         );
 
@@ -349,8 +353,24 @@ impl SshManager {
             bail!("agent reported failure for {path}: {}", envelope.message);
         }
 
-        envelope
-            .data
+        Ok(envelope.data)
+    }
+
+    pub async fn agent_get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
+        self.agent_request("GET", path)
+            .await?
+            .ok_or_else(|| anyhow!("agent returned no data for {path}"))
+    }
+
+    pub async fn agent_post(&self, path: &str) -> Result<()> {
+        self.agent_request::<serde_json::Value>("POST", path)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn agent_post_json<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
+        self.agent_request("POST", path)
+            .await?
             .ok_or_else(|| anyhow!("agent returned no data for {path}"))
     }
 

@@ -101,3 +101,15 @@ pub struct Chunk {
 pub struct AgentVersion {
     pub version: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentPackage {
+    pub id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub desired_state: String,
+    pub status: String,
+    pub installed: bool,
+    #[serde(default)]
+    pub last_error: Option<String>,
+}

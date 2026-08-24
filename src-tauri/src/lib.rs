@@ -52,6 +52,10 @@ pub fn run() {
             ssh::get_sysinfo,
             ssh::get_agent_version,
             ssh::get_last_provision_run,
+            ssh::get_packages,
+            ssh::resync_packages,
+            ssh::install_package,
+            ssh::remove_package,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
