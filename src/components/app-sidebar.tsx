@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, Package } from "lucide-react";
 import { ServerSwitcher } from "@/components/server-switcher";
 import {
   Sidebar,
@@ -14,7 +14,10 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 
-const NAV_ITEMS = [{ title: "Overview", to: "/", icon: LayoutDashboard }] as const;
+const NAV_ITEMS = [
+  { title: "Overview", to: "/", icon: LayoutDashboard },
+  { title: "Packages", to: "/package", icon: Package },
+] as const;
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });

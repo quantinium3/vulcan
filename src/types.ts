@@ -85,3 +85,23 @@ export type ProvisionRun = {
 export type AgentVersion = {
   version: string;
 };
+
+export type PackageDesiredState = "installed" | "removed";
+
+export type PackageStatus =
+  | "pending"
+  | "installing"
+  | "installed"
+  | "failed"
+  | "removing"
+  | "removed";
+
+export type AgentPackage = {
+  id: string;
+  name: string;
+  description: string | null;
+  desired_state: PackageDesiredState;
+  status: PackageStatus;
+  installed: boolean;
+  last_error: string | null;
+};

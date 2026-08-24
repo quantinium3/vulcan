@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AgentPackage,
   AgentVersion,
   CommandOutput,
   ConnectionStatus,
@@ -42,3 +43,11 @@ export const getLastProvisionRun = (id: number) =>
   invoke<ProvisionRun | null>("get_last_provision_run", { id });
 
 export const getAgentVersion = () => invoke<AgentVersion>("get_agent_version");
+
+export const getPackages = () => invoke<AgentPackage[]>("get_packages");
+
+export const resyncPackages = () => invoke<AgentPackage[]>("resync_packages");
+
+export const installPackage = (id: string) => invoke<void>("install_package", { id });
+
+export const removePackage = (id: string) => invoke<void>("remove_package", { id });
