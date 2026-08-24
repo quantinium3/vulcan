@@ -4,13 +4,12 @@ set -euo pipefail
 DOCKER_INSTALL_URL='https://get.docker.com'
 CADDY_IMAGE='caddy:2'
 CADDY_CONTAINER='caddy'
-BINARY_URL='https://github.com/quantinium3/arges/releases/download/v0.1.4/arges-x86_64-unknown-linux-gnu'
-BINARY_SHA256='8e4c71ff19bd690dd5b9fcdf8afb4dea93b0f34987384cbfeebdbad9b6fd3794'
+BINARY_URL='https://github.com/quantinium3/arges/releases/download/v0.2.0/arges-x86_64-unknown-linux-gnu'
+BINARY_SHA256='4c421aadc1b44eaccef2def3fedea682e49251a592c92ea473e7dc8be433895f'
 SERVICE_NAME='arges'
 SOCKET_PATH='/run/arges/arges.sock'
 CONFIG_DIR='/etc/arges'
-DATABASE_URL='sqlite:///var/lib/arges/arges.db'
-MASTER_KEY_PATH='/etc/arges/master_key'
+DB_PATH='/var/lib/arges/arges.db'
 
 USE_SUDO=0
 WORKDIR=''
@@ -179,8 +178,7 @@ install_binary() {
 write_env() {
     write_priv_file 0640 "$CONFIG_DIR/arges.env" <<EOF
 ARGES_APP_SOCKET=$SOCKET_PATH
-ARGES_DATABASE_URL=$DATABASE_URL
-ARGES_MASTER_KEY_PATH=$MASTER_KEY_PATH
+ARGES_DB_PATH=$DB_PATH
 ARGES_LOG_FORMAT=journald
 RUST_LOG=arges=info,tower_http=info
 EOF
@@ -213,18 +211,12 @@ StandardOutput=journal
 StandardError=journal
 LogRateLimitIntervalSec=0
 
-NoNewPrivileges=yes
 PrivateTmp=yes
-ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=$CONFIG_DIR
-ProtectKernelModules=yes
 ProtectControlGroups=yes
-RestrictSUIDSGID=yes
 RestrictNamespaces=yes
 LockPersonality=yes
-MemoryDenyWriteExecute=yes
-RestrictAddressFamilies=AF_UNIX
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target
