@@ -1,0 +1,44 @@
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  AgentVersion,
+  CommandOutput,
+  ConnectionStatus,
+  NewServer,
+  ProvisionRun,
+  Server,
+  SysInfo,
+} from "./types";
+
+export const listServers = () => invoke<Server[]>("list_servers");
+
+export const addServer = (input: NewServer) => invoke<Server>("add_server", { input });
+
+export const updateServer = (id: number, input: NewServer) =>
+  invoke<void>("update_server", { id, input });
+
+export const deleteServer = (id: number) => invoke<void>("delete_server", { id });
+
+export const setDefaultServer = (id: number) => invoke<void>("set_default_server", { id });
+
+export const connectToServer = (id: number) => invoke<void>("connect_to_server", { id });
+
+export const disconnect = () => invoke<void>("disconnect");
+
+export const getConnectionStatus = () => invoke<ConnectionStatus>("get_connection_status");
+
+export const runCommand = (command: string) =>
+  invoke<CommandOutput>("run_command", { command });
+
+export const provisionServer = (id: number) => invoke<void>("provision_server", { id });
+
+export const streamCommand = (runId: string, command: string) =>
+  invoke<void>("stream_command", { runId, command });
+
+export const cancelStream = (runId: string) => invoke<boolean>("cancel_stream", { runId });
+
+export const getSysInfo = () => invoke<SysInfo>("get_sysinfo");
+
+export const getLastProvisionRun = (id: number) =>
+  invoke<ProvisionRun | null>("get_last_provision_run", { id });
+
+export const getAgentVersion = () => invoke<AgentVersion>("get_agent_version");
