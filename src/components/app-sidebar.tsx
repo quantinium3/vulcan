@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Package } from "lucide-react";
+import { KeyRound, LayoutDashboard, Package } from "lucide-react";
 import { ServerSwitcher } from "@/components/server-switcher";
 import {
   Sidebar,
@@ -17,6 +17,7 @@ import {
 const NAV_ITEMS = [
   { title: "Overview", to: "/", icon: LayoutDashboard },
   { title: "Packages", to: "/package", icon: Package },
+  { title: "Parameters", to: "/parameter", icon: KeyRound },
 ] as const;
 
 export function AppSidebar() {

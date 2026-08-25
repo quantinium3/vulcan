@@ -24,3 +24,10 @@ export function formatTimestamp(sqliteUtc: string): string {
   if (Number.isNaN(parsed.getTime())) return sqliteUtc;
   return parsed.toLocaleString();
 }
+
+export function formatUnixSeconds(seconds: number): string {
+  if (!Number.isFinite(seconds)) return "—";
+  const parsed = new Date(seconds * 1000);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleString();
+}

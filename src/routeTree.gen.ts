@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PackageRouteImport } from './routes/package'
+import { Route as ParameterRouteImport } from './routes/parameter'
 import { Route as ServerNewRouteImport } from './routes/server/new'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const PackageRoute = PackageRouteImport.update({
   path: '/package',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ParameterRoute = ParameterRouteImport.update({
+  id: '/parameter',
+  path: '/parameter',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServerNewRoute = ServerNewRouteImport.update({
   id: '/server/new',
   path: '/server/new',
@@ -32,30 +38,34 @@ const ServerNewRoute = ServerNewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/package': typeof PackageRoute
+  '/parameter': typeof ParameterRoute
   '/server/new': typeof ServerNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/package': typeof PackageRoute
+  '/parameter': typeof ParameterRoute
   '/server/new': typeof ServerNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/package': typeof PackageRoute
+  '/parameter': typeof ParameterRoute
   '/server/new': typeof ServerNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/package' | '/server/new'
+  fullPaths: '/' | '/package' | '/parameter' | '/server/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/package' | '/server/new'
-  id: '__root__' | '/' | '/package' | '/server/new'
+  to: '/' | '/package' | '/parameter' | '/server/new'
+  id: '__root__' | '/' | '/package' | '/parameter' | '/server/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PackageRoute: typeof PackageRoute
+  ParameterRoute: typeof ParameterRoute
   ServerNewRoute: typeof ServerNewRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PackageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parameter': {
+      id: '/parameter'
+      path: '/parameter'
+      fullPath: '/parameter'
+      preLoaderRoute: typeof ParameterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/server/new': {
       id: '/server/new'
       path: '/server/new'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PackageRoute: PackageRoute,
+  ParameterRoute: ParameterRoute,
   ServerNewRoute: ServerNewRoute,
 }
 export const routeTree = rootRouteImport
