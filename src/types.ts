@@ -105,3 +105,25 @@ export type AgentPackage = {
   installed: boolean;
   last_error: string | null;
 };
+
+export type ParameterType = "string" | "secure_string";
+
+export type ParameterSummary = {
+  key: string;
+  type: ParameterType;
+  version: number;
+  created_at: number;
+  updated_at: number;
+};
+
+export type ParameterDetail = {
+  key: string;
+  type: ParameterType;
+  version: number;
+  value: string | null;
+};
+
+export type ParameterWrite = {
+  key: string;
+  version: number;
+};

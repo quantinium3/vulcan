@@ -113,3 +113,29 @@ pub struct AgentPackage {
     #[serde(default)]
     pub last_error: Option<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ParameterSummary {
+    pub key: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub version: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ParameterDetail {
+    pub key: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub version: i64,
+    #[serde(default)]
+    pub value: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ParameterWrite {
+    pub key: String,
+    pub version: i64,
+}

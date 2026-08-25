@@ -4,7 +4,8 @@ mod types;
 
 pub use manager::SshManager;
 pub use types::{
-    AgentError, AgentPackage, AgentVersion, Chunk, CommandOutput, ConnectionStatus, SysInfo,
+    AgentError, AgentPackage, AgentVersion, Chunk, CommandOutput, ConnectionStatus,
+    ParameterDetail, ParameterSummary, ParameterWrite, SysInfo,
 };
 
 use sqlx::SqlitePool;
@@ -31,6 +32,72 @@ fn ensure_connected(manager: &SshManager) -> Result<(), AgentError> {
             "no active SSH connection to this server".into(),
         ))
     }
+}
+
+const MAX_KEY_LEN: usize = 512;
+const MAX_VALUE_LEN: usize = 8 * 1024;
+
+fn percent_encode(input: &str, keep_slash: bool) -> String {
+    let mut out = String::with_capacity(input.len());
+
+    for byte in input.as_bytes() {
+        let literal = matches!(byte, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9')
+            || matches!(byte, b'-' | b'_' | b'.' | b'~')
+            || (keep_slash && *byte == b'/');
+
+        if literal {
+            out.push(*byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+
+    out
+}
+
+fn normalize_key(key: &str) -> Result<String, AgentError> {
+    let key = format!("/{}", key.trim().trim_start_matches('/'));
+
+    if key.len() > MAX_KEY_LEN {
+        return Err(AgentError::Failed(format!(
+            "key must be at most {MAX_KEY_LEN} bytes, got {}",
+            key.len()
+        )));
+    }
+    if key == "/" || key.ends_with('/') || key.contains("//") {
+        return Err(AgentError::Failed(
+            "key must look like /a/b: no empty segments and no trailing slash".into(),
+        ));
+    }
+    if key.chars().any(|c| c.is_control()) {
+        return Err(AgentError::Failed(
+            "key must not contain control characters".into(),
+        ));
+    }
+
+    Ok(key)
+}
+
+fn normalize_prefix(prefix: &str) -> Result<String, AgentError> {
+    let prefix = format!("/{}", prefix.trim().trim_start_matches('/'));
+
+    if prefix.len() > MAX_KEY_LEN {
+        return Err(AgentError::Failed(format!(
+            "prefix must be at most {MAX_KEY_LEN} bytes, got {}",
+            prefix.len()
+        )));
+    }
+    if prefix.chars().any(|c| c.is_control()) {
+        return Err(AgentError::Failed(
+            "prefix must not contain control characters".into(),
+        ));
+    }
+
+    Ok(prefix)
+}
+
+fn parameter_path(key: &str) -> String {
+    format!("/api/parameter{}", percent_encode(key, true))
 }
 
 fn check_package_id(id: &str) -> Result<(), AgentError> {
@@ -211,4 +278,154 @@ pub async fn remove_package(id: String, manager: State<'_, SshManager>) -> Resul
         .agent_post(&format!("/api/package/{id}/remove"))
         .await
         .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn list_parameters(
+    prefix: Option<String>,
+    manager: State<'_, SshManager>,
+) -> Result<Vec<ParameterSummary>, AgentError> {
+    ensure_connected(&manager)?;
+
+    let path = match prefix {
+        Some(prefix) => format!(
+            "/api/parameter?prefix={}",
+            percent_encode(&normalize_prefix(&prefix)?, false)
+        ),
+        None => "/api/parameter".to_string(),
+    };
+
+    manager.agent_get(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn get_parameter(
+    key: String,
+    decrypt: bool,
+    manager: State<'_, SshManager>,
+) -> Result<ParameterDetail, AgentError> {
+    ensure_connected(&manager)?;
+
+    let key = normalize_key(&key)?;
+    let query = if decrypt { "?decrypt=true" } else { "" };
+    let path = format!("{}{query}", parameter_path(&key));
+
+    manager.agent_get(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn put_parameter(
+    key: String,
+    value: String,
+    encrypted: bool,
+    manager: State<'_, SshManager>,
+) -> Result<ParameterWrite, AgentError> {
+    ensure_connected(&manager)?;
+
+    let key = normalize_key(&key)?;
+
+    if value.len() > MAX_VALUE_LEN {
+        return Err(AgentError::Failed(format!(
+            "value must be at most {MAX_VALUE_LEN} bytes, got {}",
+            value.len()
+        )));
+    }
+
+    let body = serde_json::json!({
+        "type": if encrypted { "secure_string" } else { "string" },
+        "value": value,
+    })
+    .to_string();
+
+    manager
+        .agent_put(&parameter_path(&key), body)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn delete_parameter(
+    key: String,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    let key = normalize_key(&key)?;
+
+    manager
+        .agent_delete(&parameter_path(&key))
+        .await
+        .map_err(to_agent_err)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SHELL_METACHARACTERS: [char; 14] = [
+        '\'', '"', '`', '$', '(', ')', ';', '|', '&', '<', '>', ' ', '\n', '\\',
+    ];
+
+    #[test]
+    fn a_key_is_normalized_to_a_leading_slash() {
+        assert_eq!(normalize_key("app/name").unwrap(), "/app/name");
+        assert_eq!(normalize_key("/app/name").unwrap(), "/app/name");
+        assert_eq!(normalize_key("  /app/name  ").unwrap(), "/app/name");
+    }
+
+    #[test]
+    fn malformed_keys_are_rejected() {
+        for key in ["", "/", "//", "/app//name", "/app/name/", "/app/na\u{0}me"] {
+            assert!(normalize_key(key).is_err(), "expected {key:?} to be rejected");
+        }
+    }
+
+    #[test]
+    fn an_over_long_key_is_rejected() {
+        assert!(normalize_key(&"a".repeat(MAX_KEY_LEN)).is_err());
+    }
+
+    #[test]
+    fn shell_metacharacters_never_survive_into_the_request_path() {
+        let hostile = [
+            "/app/$(whoami)",
+            "/app/`id`",
+            "/app/'; rm -rf /; '",
+            "/app/a b",
+            "/app/a|b",
+            "/app/a&b",
+            "/app/a;b",
+            "/app/a>b",
+            "/app/a\"b",
+            "/app/a\\b",
+        ];
+
+        for key in hostile {
+            let normalized = normalize_key(key).expect("arges accepts these key shapes");
+            let path = parameter_path(&normalized);
+
+            for meta in SHELL_METACHARACTERS {
+                assert!(
+                    !path.contains(meta),
+                    "{path:?} still contains {meta:?} from key {key:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn encoding_keeps_slashes_in_paths_and_escapes_them_in_queries() {
+        assert_eq!(percent_encode("/app/db", true), "/app/db");
+        assert_eq!(percent_encode("/app/db", false), "%2Fapp%2Fdb");
+    }
+
+    #[test]
+    fn a_prefix_with_metacharacters_is_encoded() {
+        let prefix = normalize_prefix("/app/$(id)").unwrap();
+        let encoded = percent_encode(&prefix, false);
+
+        for meta in SHELL_METACHARACTERS {
+            assert!(!encoded.contains(meta), "{encoded:?} contains {meta:?}");
+        }
+    }
 }

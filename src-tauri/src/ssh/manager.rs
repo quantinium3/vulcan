@@ -272,6 +272,14 @@ impl SshManager {
     }
 
     pub async fn run_command(&self, command: &str) -> Result<CommandOutput> {
+        self.exec_command(command, None).await
+    }
+
+    async fn exec_command(
+        &self,
+        command: &str,
+        stdin: Option<Vec<u8>>,
+    ) -> Result<CommandOutput> {
         self.wait_until_connected(RUN_COMMAND_WAIT).await?;
 
         let handle = {
@@ -290,6 +298,14 @@ impl SshManager {
             .exec(true, command)
             .await
             .context("failed to exec command")?;
+
+        if let Some(data) = stdin {
+            channel
+                .data_bytes(data)
+                .await
+                .context("failed to write stdin")?;
+            channel.eof().await.context("failed to send eof")?;
+        }
 
         let mut stdout = Vec::new();
         let mut stderr = Vec::new();
@@ -323,14 +339,23 @@ impl SshManager {
         &self,
         method: &str,
         path: &str,
+        body: Option<String>,
     ) -> Result<Option<T>> {
+        let with_body = if body.is_some() {
+            " -H 'content-type: application/json' --data-binary @-"
+        } else {
+            ""
+        };
+
         let command = format!(
             "if [ \"$(id -u)\" -eq 0 ]; then CURL=curl; else CURL=\"sudo -n curl\"; fi; \
-             $CURL -sS --fail-with-body --max-time {AGENT_TIMEOUT_SECS} -X {method} \
-             --unix-socket {AGENT_SOCKET} http://localhost{path}"
+             $CURL -sS --fail-with-body --max-time {AGENT_TIMEOUT_SECS} -X {method}{with_body} \
+             --unix-socket {AGENT_SOCKET} 'http://localhost{path}'"
         );
 
-        let output = self.run_command(&command).await?;
+        let output = self
+            .exec_command(&command, body.map(String::into_bytes))
+            .await?;
 
         if output.exit_code != Some(0) {
             let reported = serde_json::from_str::<ApiResponse<serde_json::Value>>(&output.stdout)
@@ -357,21 +382,33 @@ impl SshManager {
     }
 
     pub async fn agent_get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
-        self.agent_request("GET", path)
+        self.agent_request("GET", path, None)
             .await?
             .ok_or_else(|| anyhow!("agent returned no data for {path}"))
     }
 
     pub async fn agent_post(&self, path: &str) -> Result<()> {
-        self.agent_request::<serde_json::Value>("POST", path)
+        self.agent_request::<serde_json::Value>("POST", path, None)
             .await?;
         Ok(())
     }
 
     pub async fn agent_post_json<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
-        self.agent_request("POST", path)
+        self.agent_request("POST", path, None)
             .await?
             .ok_or_else(|| anyhow!("agent returned no data for {path}"))
+    }
+
+    pub async fn agent_put<T: DeserializeOwned>(&self, path: &str, body: String) -> Result<T> {
+        self.agent_request("PUT", path, Some(body))
+            .await?
+            .ok_or_else(|| anyhow!("agent returned no data for {path}"))
+    }
+
+    pub async fn agent_delete(&self, path: &str) -> Result<()> {
+        self.agent_request::<serde_json::Value>("DELETE", path, None)
+            .await?;
+        Ok(())
     }
 
     pub async fn run_script_streaming(

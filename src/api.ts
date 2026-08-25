@@ -5,6 +5,9 @@ import type {
   CommandOutput,
   ConnectionStatus,
   NewServer,
+  ParameterDetail,
+  ParameterSummary,
+  ParameterWrite,
   ProvisionRun,
   Server,
   SysInfo,
@@ -51,3 +54,14 @@ export const resyncPackages = () => invoke<AgentPackage[]>("resync_packages");
 export const installPackage = (id: string) => invoke<void>("install_package", { id });
 
 export const removePackage = (id: string) => invoke<void>("remove_package", { id });
+
+export const listParameters = (prefix?: string) =>
+  invoke<ParameterSummary[]>("list_parameters", { prefix: prefix ?? null });
+
+export const getParameter = (key: string, decrypt: boolean) =>
+  invoke<ParameterDetail>("get_parameter", { key, decrypt });
+
+export const putParameter = (key: string, value: string, encrypted: boolean) =>
+  invoke<ParameterWrite>("put_parameter", { key, value, encrypted });
+
+export const deleteParameter = (key: string) => invoke<void>("delete_parameter", { key });
