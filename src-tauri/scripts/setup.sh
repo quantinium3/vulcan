@@ -4,15 +4,19 @@ set -euo pipefail
 DOCKER_INSTALL_URL='https://get.docker.com'
 CADDY_IMAGE='caddy:2'
 CADDY_CONTAINER='caddy'
-BINARY_URL='https://github.com/quantinium3/arges/releases/download/v0.2.0/arges-x86_64-unknown-linux-gnu'
-BINARY_SHA256='4c421aadc1b44eaccef2def3fedea682e49251a592c92ea473e7dc8be433895f'
+BINARY_BASE_URL='https://github.com/quantinium3/arges/releases/download/v0.2.1'
+BINARY_SHA256_X86_64='17914473625fb5c9141c2d5bede11eb4883a9c1658d1c47cf496712eb863c73e'
+BINARY_SHA256_AARCH64='a74d79db99a7af8a8795f0a5f75ba1cee347259caed74b2049a57b8696b82f5f'
 SERVICE_NAME='arges'
 SOCKET_PATH='/run/arges/arges.sock'
 CONFIG_DIR='/etc/arges'
 DB_PATH='/var/lib/arges/arges.db'
+MASTER_KEY_PATH='/var/lib/arges/master.key'
 
 USE_SUDO=0
 WORKDIR=''
+BINARY_NAME=''
+BINARY_SHA256=''
 
 main() {
     step "Checking host"
@@ -24,7 +28,7 @@ main() {
         echo "detected ${PRETTY_NAME:-unknown}"
     fi
     have systemctl || die "systemd is required, systemctl not found"
-    [ "$(uname -m)" = "x86_64" ] || die "binary is x86_64 only, host is $(uname -m)"
+    detect_arch
     ensure_curl
 
     WORKDIR="$(mktemp -d)"
@@ -45,6 +49,7 @@ main() {
 
     step "Writing configuration"
     priv install -d -m 0750 -o root -g root "$CONFIG_DIR"
+    write_master_key
     write_env
     write_unit
 
@@ -160,10 +165,32 @@ run_caddy() {
     echo "caddy is running"
 }
 
+detect_arch() {
+    local machine
+    machine="$(uname -m)"
+
+    case "$machine" in
+        x86_64 | amd64)
+            BINARY_NAME='arges-x86_64-unknown-linux-gnu'
+            BINARY_SHA256="$BINARY_SHA256_X86_64"
+            ;;
+        aarch64 | arm64)
+            BINARY_NAME='arges-aarch64-unknown-linux-gnu'
+            BINARY_SHA256="$BINARY_SHA256_AARCH64"
+            ;;
+        *)
+            die "no arges build for $machine, need x86_64 or aarch64"
+            ;;
+    esac
+
+    echo "architecture $machine, using $BINARY_NAME"
+}
+
 install_binary() {
     local tmp="$WORKDIR/$SERVICE_NAME"
 
-    curl -fsSL --retry 3 --retry-delay 2 --proto '=https' --tlsv1.2 -o "$tmp" "$BINARY_URL"
+    curl -fsSL --retry 3 --retry-delay 2 --proto '=https' --tlsv1.2 \
+        -o "$tmp" "$BINARY_BASE_URL/$BINARY_NAME"
     echo "downloaded $(stat -c %s "$tmp") bytes"
 
     echo "$BINARY_SHA256  $tmp" | sha256sum -c - >/dev/null \
@@ -175,10 +202,23 @@ install_binary() {
     echo "installed /usr/local/bin/$SERVICE_NAME"
 }
 
+write_master_key() {
+    if priv test -e "$MASTER_KEY_PATH"; then
+        echo "master key already present at $MASTER_KEY_PATH, leaving it alone"
+        return 0
+    fi
+
+    priv install -d -m 0750 -o root -g root "$(dirname "$MASTER_KEY_PATH")"
+    head -c 32 /dev/urandom | write_priv_file 0600 "$MASTER_KEY_PATH"
+    priv test -s "$MASTER_KEY_PATH" || die "failed to write $MASTER_KEY_PATH"
+    echo "generated a master key at $MASTER_KEY_PATH"
+}
+
 write_env() {
     write_priv_file 0640 "$CONFIG_DIR/arges.env" <<EOF
 ARGES_APP_SOCKET=$SOCKET_PATH
 ARGES_DB_PATH=$DB_PATH
+ARGES_MASTER_KEY_PATH=$MASTER_KEY_PATH
 ARGES_LOG_FORMAT=journald
 RUST_LOG=arges=info,tower_http=info
 EOF
