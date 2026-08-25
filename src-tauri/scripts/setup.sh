@@ -2,8 +2,6 @@
 set -euo pipefail
 
 DOCKER_INSTALL_URL='https://get.docker.com'
-CADDY_IMAGE='caddy:2'
-CADDY_CONTAINER='caddy'
 BINARY_BASE_URL='https://github.com/quantinium3/arges/releases/download/v0.2.1'
 BINARY_SHA256_X86_64='17914473625fb5c9141c2d5bede11eb4883a9c1658d1c47cf496712eb863c73e'
 BINARY_SHA256_AARCH64='a74d79db99a7af8a8795f0a5f75ba1cee347259caed74b2049a57b8696b82f5f'
@@ -41,9 +39,6 @@ main() {
     priv docker version --format '{{.Server.Version}}' >/dev/null || die "docker daemon not responding"
     echo "docker is running"
 
-    step "Starting Caddy"
-    run_caddy
-
     step "Fetching arges binary"
     install_binary
 
@@ -62,8 +57,6 @@ main() {
 
     step "Done"
     priv systemctl --no-pager --lines=0 status "$SERVICE_NAME" docker || true
-    priv docker ps --filter "name=^/$CADDY_CONTAINER$" \
-        --format 'caddy container: {{.Status}} ({{.Image}})'
 }
 
 step() {
@@ -135,34 +128,6 @@ install_docker() {
     echo "downloaded installer from $DOCKER_INSTALL_URL ($(stat -c %s "$installer") bytes)"
     chmod 0755 "$installer"
     noninteractive sh "$installer"
-}
-
-run_caddy() {
-    if priv docker inspect "$CADDY_CONTAINER" >/dev/null 2>&1; then
-        echo "container '$CADDY_CONTAINER' already exists, leaving its config alone"
-        priv docker start "$CADDY_CONTAINER" >/dev/null
-    else
-        priv docker volume create caddy_data >/dev/null
-        priv docker volume create caddy_config >/dev/null
-        priv docker run -d \
-            --name "$CADDY_CONTAINER" \
-            --restart unless-stopped \
-            -p 80:80 \
-            -p 443:443 \
-            -p 443:443/udp \
-            -v caddy_data:/data \
-            -v caddy_config:/config \
-            "$CADDY_IMAGE" >/dev/null
-        echo "started $CADDY_IMAGE with its default config"
-    fi
-
-    local running
-    running="$(priv docker inspect -f '{{.State.Running}}' "$CADDY_CONTAINER")"
-    [ "$running" = "true" ] || {
-        priv docker logs --tail 50 "$CADDY_CONTAINER" || true
-        die "caddy container is not running"
-    }
-    echo "caddy is running"
 }
 
 detect_arch() {
