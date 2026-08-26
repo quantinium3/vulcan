@@ -21,6 +21,7 @@ import type {
   ProxyStatus,
   Server,
   SysInfo,
+  SystemUnit,
 } from "./types";
 
 export const listServers = () => invoke<Server[]>("list_servers");
@@ -165,3 +166,8 @@ export const getAgentLogHistory = (tail: number, since: string | null) =>
 
 export const cancelLogStream = (streamId: string) =>
   invoke<boolean>("cancel_log_stream", { streamId });
+
+export const listSystemUnits = () => invoke<SystemUnit[]>("list_system_units");
+
+export const readJournal = (unit: string | null, tail: number, since: string | null) =>
+  invoke<AgentLine[]>("read_journal", { unit, tail, since });

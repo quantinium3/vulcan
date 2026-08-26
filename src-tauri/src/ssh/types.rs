@@ -392,3 +392,11 @@ pub struct AgentLine {
     pub target: String,
     pub message: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SystemUnit {
+    pub name: String,
+    pub active: String,
+    pub sub: String,
+    pub description: String,
+}

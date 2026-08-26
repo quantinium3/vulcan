@@ -83,6 +83,8 @@ pub fn run() {
             ssh::follow_service_logs,
             ssh::follow_agent_logs,
             ssh::get_agent_log_history,
+            ssh::list_system_units,
+            ssh::read_journal,
             ssh::cancel_log_stream,
             ssh::open_shell,
             ssh::write_shell,

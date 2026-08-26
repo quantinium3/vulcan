@@ -29,7 +29,7 @@ const NAV_ITEMS = [
   { title: "Proxy", to: "/proxy", icon: Globe },
   { title: "Deployments", to: "/deployment", icon: Rocket },
   { title: "Command center", to: "/command-center", icon: SquareTerminal },
-  { title: "Agent logs", to: "/agent-logs", icon: ScrollText },
+  { title: "Logs", to: "/logs", icon: ScrollText },
 ] as const;
 
 export function AppSidebar() {

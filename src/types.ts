@@ -320,3 +320,10 @@ export type AgentLine = {
   target: string;
   message: string;
 };
+
+export type SystemUnit = {
+  name: string;
+  active: string;
+  sub: string;
+  description: string;
+};

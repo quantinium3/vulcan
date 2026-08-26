@@ -8,6 +8,7 @@ pub use types::{
     ConnectionStatus, Deployment, DeploymentInput, DeploymentRelease, ParameterDetail,
     ParameterSummary,
     ParameterWrite, ProxyHost, ProxyHostInput, ProxyStatus, ReleaseResponse, SysInfo,
+    SystemUnit,
 };
 
 use sqlx::SqlitePool;
@@ -812,4 +813,147 @@ pub async fn cancel_log_stream(
     manager: State<'_, SshManager>,
 ) -> Result<bool, AgentError> {
     Ok(manager.cancel_sse(&stream_id).await)
+}
+
+fn shell_single_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', r"'\''"))
+}
+
+/// journalctl priority maps onto tracing levels the same way arges does, so a
+/// line read here reads identically to one from the agent's own endpoint.
+fn level_of(priority: Option<&str>) -> String {
+    match priority {
+        Some("0") | Some("1") | Some("2") | Some("3") => "ERROR",
+        Some("4") => "WARN",
+        Some("5") => "INFO",
+        Some("6") => "DEBUG",
+        _ => "TRACE",
+    }
+    .to_string()
+}
+
+#[tauri::command]
+pub async fn list_system_units(
+    manager: State<'_, SshManager>,
+) -> Result<Vec<SystemUnit>, AgentError> {
+    ensure_connected(&manager)?;
+
+    let output = manager
+        .run_command(
+            "systemctl list-units --type=service --all --no-legend --no-pager --plain",
+        )
+        .await
+        .map_err(to_agent_err)?;
+
+    if output.exit_code != Some(0) {
+        return Err(AgentError::Failed(format!(
+            "could not list services: {}",
+            output.stderr.trim()
+        )));
+    }
+
+    let mut units = Vec::new();
+
+    for line in output.stdout.lines() {
+        let mut parts = line.split_whitespace();
+        let (Some(name), Some(_load), Some(active), Some(sub)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+
+        units.push(SystemUnit {
+            name: name.trim_start_matches('\u{25cf}').to_string(),
+            active: active.to_string(),
+            sub: sub.to_string(),
+            description: parts.collect::<Vec<_>>().join(" "),
+        });
+    }
+
+    units.sort_by(|a, b| a.name.cmp(&b.name));
+
+    Ok(units)
+}
+
+#[tauri::command]
+pub async fn read_journal(
+    unit: Option<String>,
+    tail: i64,
+    since: Option<String>,
+    manager: State<'_, SshManager>,
+) -> Result<Vec<AgentLine>, AgentError> {
+    ensure_connected(&manager)?;
+
+    let tail = tail.clamp(1, 5000);
+    let mut command = String::from("journalctl");
+
+    if let Some(unit) = unit.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        command.push_str(&format!(" -u {}", shell_single_quote(unit)));
+    }
+    if let Some(since) = since.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        command.push_str(&format!(" --since {}", shell_single_quote(since)));
+    }
+
+    // Reading other units' entries needs root or membership of adm /
+    // systemd-journal. Without one of those journalctl quietly returns only
+    // the caller's own journal rather than failing, so escalate up front.
+    let command = format!(
+        "if [ \"$(id -u)\" -eq 0 ] || id -nG | grep -qw adm || id -nG | grep -qw systemd-journal; \
+         then {command} -n {tail} -o json --no-pager; \
+         else sudo -n {command} -n {tail} -o json --no-pager; fi"
+    );
+
+    let output = manager
+        .run_command(&command)
+        .await
+        .map_err(to_agent_err)?;
+
+    if output.exit_code != Some(0) {
+        return Err(AgentError::Failed(format!(
+            "journalctl failed: {}",
+            output.stderr.trim()
+        )));
+    }
+
+    let mut lines = Vec::new();
+
+    for raw in output.stdout.lines() {
+        let Ok(entry) = serde_json::from_str::<serde_json::Value>(raw) else {
+            continue;
+        };
+
+        let message = match entry.get("MESSAGE") {
+            Some(serde_json::Value::String(text)) => text.clone(),
+            // A binary message comes back as an array of byte values.
+            Some(serde_json::Value::Array(bytes)) => bytes
+                .iter()
+                .filter_map(|b| b.as_u64())
+                .map(|b| b as u8 as char)
+                .collect(),
+            _ => continue,
+        };
+
+        let at = entry
+            .get("__REALTIME_TIMESTAMP")
+            .and_then(|v| v.as_str())
+            .and_then(|v| v.parse::<i64>().ok())
+            .map(|micros| micros / 1000)
+            .unwrap_or(0);
+
+        let target = entry
+            .get("TARGET")
+            .and_then(|v| v.as_str())
+            .or_else(|| entry.get("SYSLOG_IDENTIFIER").and_then(|v| v.as_str()))
+            .unwrap_or("unknown")
+            .to_string();
+
+        lines.push(AgentLine {
+            at,
+            level: level_of(entry.get("PRIORITY").and_then(|v| v.as_str())),
+            target,
+            message,
+        });
+    }
+
+    Ok(lines)
 }

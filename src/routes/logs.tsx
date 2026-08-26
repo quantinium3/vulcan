@@ -6,10 +6,11 @@ import {
   Pause,
   Play,
   Search,
+  Server,
   TriangleAlert,
   Unplug,
 } from "lucide-react";
-import { followAgentLogs, getAgentLogHistory } from "@/api";
+import { followAgentLogs, getAgentLogHistory, listSystemUnits, readJournal } from "@/api";
 import { ServerOverview } from "@/components/server-overview";
 import { Fallback } from "@/components/sysinfo-state";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,15 +25,22 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConnection } from "@/hooks/use-connection";
 import { useLogStream, type Frame } from "@/hooks/use-log-stream";
 import { agentErrorMessage } from "@/lib/agent-error";
 import { cn } from "@/lib/utils";
-import type { AgentLine, AgentMarker } from "@/types";
+import type { AgentLine, AgentMarker, SystemUnit } from "@/types";
 
-export const Route = createFileRoute("/agent-logs")({
-  component: AgentLogs,
+export const Route = createFileRoute("/logs")({
+  component: Logs,
 });
 
 const TAIL = 500;
@@ -93,7 +101,7 @@ function LineTable({ rows, empty }: { rows: Row[]; empty: string }) {
   );
 }
 
-function AgentLogs() {
+function Logs() {
   const { servers, loaded, selected, status } = useConnection();
 
   const [rows, setRows] = useState<Row[]>([]);
@@ -104,6 +112,13 @@ function AgentLogs() {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [since, setSince] = useState("");
+
+  const [units, setUnits] = useState<SystemUnit[]>([]);
+  const [unit, setUnit] = useState("__all__");
+  const [journal, setJournal] = useState<AgentLine[]>([]);
+  const [journalError, setJournalError] = useState<string | null>(null);
+  const [journalLoading, setJournalLoading] = useState(false);
+  const [journalSince, setJournalSince] = useState("1 hour ago");
 
   const pendingGap = useRef<string | null>(null);
   const connected = status.state === "Connected";
@@ -156,6 +171,37 @@ function AgentLogs() {
     }
   }, [since]);
 
+  const loadJournal = useCallback(async () => {
+    setJournalLoading(true);
+    setJournalError(null);
+    try {
+      setJournal(
+        await readJournal(
+          unit === "__all__" ? null : unit,
+          TAIL,
+          journalSince.trim() || null,
+        ),
+      );
+    } catch (err: unknown) {
+      setJournalError(agentErrorMessage(err));
+    } finally {
+      setJournalLoading(false);
+    }
+  }, [unit, journalSince]);
+
+  useEffect(() => {
+    if (!connected) return;
+    let cancelled = false;
+    listSystemUnits()
+      .then((found) => {
+        if (!cancelled) setUnits(found);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [connected]);
+
   useEffect(() => {
     if (!connected) return;
     setRows([]);
@@ -170,7 +216,7 @@ function AgentLogs() {
   if (servers.length === 0) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="text-lg font-medium">Agent logs</h1>
+        <h1 className="text-lg font-medium">Logs</h1>
         <ServerOverview />
       </div>
     );
@@ -178,7 +224,7 @@ function AgentLogs() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-medium">Agent logs</h1>
+      <h1 className="text-lg font-medium">Logs</h1>
 
       <Card>
         <CardHeader>
@@ -194,8 +240,8 @@ function AgentLogs() {
           </CardTitle>
           <CardDescription>
             {selected
-              ? `What the agent itself is doing on ${selected.name}.`
-              : "Select a server to read its agent logs."}
+              ? `The agent and everything else journald sees on ${selected.name}.`
+              : "Select a server to read its logs."}
           </CardDescription>
           <CardAction>
             {connected &&
@@ -226,7 +272,11 @@ function AgentLogs() {
                 <TabsTrigger value="live">Live</TabsTrigger>
                 <TabsTrigger value="history">
                   <History className="size-3.5" />
-                  History
+                  Agent history
+                </TabsTrigger>
+                <TabsTrigger value="journal">
+                  <Server className="size-3.5" />
+                  System journal
                 </TabsTrigger>
               </TabsList>
 
@@ -289,6 +339,66 @@ function AgentLogs() {
                 <LineTable
                   rows={history.map((line) => ({ line }))}
                   empty="Nothing read yet. Choose a window and read the journal."
+                />
+              </TabsContent>
+
+              <TabsContent value="journal" className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-end gap-2">
+                  <Select value={unit} onValueChange={setUnit}>
+                    <SelectTrigger className="w-64">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">Everything on the host</SelectItem>
+                      {units.map((found) => (
+                        <SelectItem key={found.name} value={found.name}>
+                          {found.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <div className="relative min-w-48 flex-1">
+                    <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2" />
+                    <Input
+                      value={journalSince}
+                      onChange={(e) => setJournalSince(e.target.value)}
+                      placeholder="since — e.g. 10 min ago, yesterday"
+                      className="pl-8"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-label="Only show entries since"
+                    />
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={journalLoading}
+                    onClick={loadJournal}
+                  >
+                    <Server className="size-3.5" />
+                    {journalLoading ? "Reading…" : "Read"}
+                  </Button>
+                </div>
+
+                {journalError && (
+                  <Alert variant="destructive">
+                    <TriangleAlert className="size-4" />
+                    <AlertTitle>Couldn't read the journal</AlertTitle>
+                    <AlertDescription>{journalError}</AlertDescription>
+                  </Alert>
+                )}
+
+                <p className="text-muted-foreground text-xs">
+                  Read straight over SSH with journalctl, not through the agent — so it covers
+                  every unit on the host, not just arges. Entries can contain anything the
+                  server logs, including secrets other services print.
+                </p>
+
+                <LineTable
+                  rows={journal.map((line) => ({ line }))}
+                  empty="Nothing read yet. Pick a unit and a window, then read."
                 />
               </TabsContent>
             </Tabs>
