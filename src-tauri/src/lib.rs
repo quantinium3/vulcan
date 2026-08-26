@@ -1,3 +1,4 @@
+mod build;
 mod db;
 mod ssh;
 
@@ -60,6 +61,26 @@ pub fn run() {
             ssh::get_parameter,
             ssh::put_parameter,
             ssh::delete_parameter,
+            ssh::list_proxy_hosts,
+            ssh::get_proxy_status,
+            ssh::create_proxy_host,
+            ssh::update_proxy_host,
+            ssh::delete_proxy_host,
+            ssh::set_proxy_host_enabled,
+            ssh::apply_proxy_config,
+            ssh::list_deployments,
+            ssh::create_deployment,
+            ssh::update_deployment,
+            ssh::delete_deployment,
+            ssh::get_deployment,
+            ssh::list_releases,
+            ssh::register_release,
+            ssh::rollback_deployment,
+            ssh::set_deployment_running,
+            ssh::get_services,
+            ssh::set_service_enabled,
+            build::get_build_plan,
+            build::run_build,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

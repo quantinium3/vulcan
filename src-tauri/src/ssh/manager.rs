@@ -10,6 +10,7 @@ use russh::{ChannelMsg, Disconnect};
 use serde::de::DeserializeOwned;
 use sqlx::SqlitePool;
 use tauri::{AppHandle, Emitter};
+use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot, watch, Mutex};
 use tokio::time::sleep;
 
@@ -31,6 +32,17 @@ const MAX_BACKOFF_SECS: u64 = 30;
 const AGENT_SOCKET: &str = "/run/arges/arges.sock";
 const AGENT_TIMEOUT_SECS: u64 = 10;
 const MAX_LOG_BYTES: usize = 256 * 1024;
+
+pub struct Tunnel {
+    local_port: u16,
+    _shutdown: oneshot::Sender<()>,
+}
+
+impl Tunnel {
+    pub fn local_port(&self) -> u16 {
+        self.local_port
+    }
+}
 
 struct Inner {
     handle: Option<Arc<Handle<SshHandler>>>,
@@ -395,6 +407,73 @@ impl SshManager {
 
     pub async fn agent_post_json<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         self.agent_request("POST", path, None)
+            .await?
+            .ok_or_else(|| anyhow!("agent returned no data for {path}"))
+    }
+
+    pub async fn open_tunnel(&self, remote_host: &str, remote_port: u32) -> Result<Tunnel> {
+        self.wait_until_connected(RUN_COMMAND_WAIT).await?;
+
+        let handle = {
+            let inner = self.inner.lock().await;
+            inner
+                .handle
+                .clone()
+                .ok_or_else(|| anyhow!("not connected"))?
+        };
+
+        let listener = TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .context("failed to bind a local port for the registry tunnel")?;
+        let local_port = listener.local_addr()?.port();
+
+        let (shutdown_tx, mut shutdown_rx) = oneshot::channel::<()>();
+        let remote_host = remote_host.to_string();
+
+        tokio::spawn(async move {
+            loop {
+                let socket = tokio::select! {
+                    _ = &mut shutdown_rx => return,
+                    accepted = listener.accept() => match accepted {
+                        Ok((socket, _)) => socket,
+                        Err(_) => return,
+                    },
+                };
+
+                let handle = handle.clone();
+                let remote_host = remote_host.clone();
+
+                tokio::spawn(async move {
+                    let channel = match handle
+                        .channel_open_direct_tcpip(&remote_host, remote_port, "127.0.0.1", 0)
+                        .await
+                    {
+                        Ok(channel) => channel,
+                        Err(e) => {
+                            eprintln!("registry tunnel channel refused: {e}");
+                            return;
+                        }
+                    };
+
+                    let mut stream = channel.into_stream();
+                    let mut socket = socket;
+                    let _ = tokio::io::copy_bidirectional(&mut socket, &mut stream).await;
+                });
+            }
+        });
+
+        Ok(Tunnel {
+            local_port,
+            _shutdown: shutdown_tx,
+        })
+    }
+
+    pub async fn agent_post_body<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: String,
+    ) -> Result<T> {
+        self.agent_request("POST", path, Some(body))
             .await?
             .ok_or_else(|| anyhow!("agent returned no data for {path}"))
     }

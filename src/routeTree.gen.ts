@@ -10,13 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DeploymentRouteImport } from './routes/deployment'
 import { Route as PackageRouteImport } from './routes/package'
 import { Route as ParameterRouteImport } from './routes/parameter'
+import { Route as ProxyRouteImport } from './routes/proxy'
 import { Route as ServerNewRouteImport } from './routes/server/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeploymentRoute = DeploymentRouteImport.update({
+  id: '/deployment',
+  path: '/deployment',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PackageRoute = PackageRouteImport.update({
@@ -29,6 +36,11 @@ const ParameterRoute = ParameterRouteImport.update({
   path: '/parameter',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProxyRoute = ProxyRouteImport.update({
+  id: '/proxy',
+  path: '/proxy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServerNewRoute = ServerNewRouteImport.update({
   id: '/server/new',
   path: '/server/new',
@@ -37,35 +49,51 @@ const ServerNewRoute = ServerNewRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/deployment': typeof DeploymentRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
+  '/proxy': typeof ProxyRoute
   '/server/new': typeof ServerNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/deployment': typeof DeploymentRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
+  '/proxy': typeof ProxyRoute
   '/server/new': typeof ServerNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/deployment': typeof DeploymentRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
+  '/proxy': typeof ProxyRoute
   '/server/new': typeof ServerNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/package' | '/parameter' | '/server/new'
+  fullPaths:
+    '/' | '/deployment' | '/package' | '/parameter' | '/proxy' | '/server/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/package' | '/parameter' | '/server/new'
-  id: '__root__' | '/' | '/package' | '/parameter' | '/server/new'
+  to: '/' | '/deployment' | '/package' | '/parameter' | '/proxy' | '/server/new'
+  id:
+    | '__root__'
+    | '/'
+    | '/deployment'
+    | '/package'
+    | '/parameter'
+    | '/proxy'
+    | '/server/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DeploymentRoute: typeof DeploymentRoute
   PackageRoute: typeof PackageRoute
   ParameterRoute: typeof ParameterRoute
+  ProxyRoute: typeof ProxyRoute
   ServerNewRoute: typeof ServerNewRoute
 }
 
@@ -76,6 +104,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/deployment': {
+      id: '/deployment'
+      path: '/deployment'
+      fullPath: '/deployment'
+      preLoaderRoute: typeof DeploymentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/package': {
@@ -92,6 +127,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ParameterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/proxy': {
+      id: '/proxy'
+      path: '/proxy'
+      fullPath: '/proxy'
+      preLoaderRoute: typeof ProxyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/server/new': {
       id: '/server/new'
       path: '/server/new'
@@ -104,8 +146,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DeploymentRoute: DeploymentRoute,
   PackageRoute: PackageRoute,
   ParameterRoute: ParameterRoute,
+  ProxyRoute: ProxyRoute,
   ServerNewRoute: ServerNewRoute,
 }
 export const routeTree = rootRouteImport

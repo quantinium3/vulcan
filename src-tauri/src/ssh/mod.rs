@@ -4,8 +4,10 @@ mod types;
 
 pub use manager::SshManager;
 pub use types::{
-    AgentError, AgentPackage, AgentVersion, Chunk, CommandOutput, ConnectionStatus,
-    ParameterDetail, ParameterSummary, ParameterWrite, SysInfo,
+    AgentError, AgentPackage, AgentService, AgentVersion, Chunk, CommandOutput,
+    ConnectionStatus, Deployment, DeploymentInput, DeploymentRelease, ParameterDetail,
+    ParameterSummary,
+    ParameterWrite, ProxyHost, ProxyHostInput, ProxyStatus, ReleaseResponse, SysInfo,
 };
 
 use sqlx::SqlitePool;
@@ -428,4 +430,261 @@ mod tests {
             assert!(!encoded.contains(meta), "{encoded:?} contains {meta:?}");
         }
     }
+}
+
+fn proxy_path(id: &str) -> String {
+    format!("/api/proxy/{}", percent_encode(id, false))
+}
+
+#[tauri::command]
+pub async fn list_proxy_hosts(
+    manager: State<'_, SshManager>,
+) -> Result<Vec<ProxyHost>, AgentError> {
+    ensure_connected(&manager)?;
+
+    manager.agent_get("/api/proxy").await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn get_proxy_status(manager: State<'_, SshManager>) -> Result<ProxyStatus, AgentError> {
+    ensure_connected(&manager)?;
+
+    manager
+        .agent_get("/api/proxy/status")
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn create_proxy_host(
+    input: ProxyHostInput,
+    manager: State<'_, SshManager>,
+) -> Result<ProxyHost, AgentError> {
+    ensure_connected(&manager)?;
+
+    let body = serde_json::to_string(&input).map_err(|e| AgentError::Failed(e.to_string()))?;
+
+    manager
+        .agent_post_body("/api/proxy", body)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn update_proxy_host(
+    id: String,
+    input: ProxyHostInput,
+    manager: State<'_, SshManager>,
+) -> Result<ProxyHost, AgentError> {
+    ensure_connected(&manager)?;
+
+    let body = serde_json::to_string(&input).map_err(|e| AgentError::Failed(e.to_string()))?;
+
+    manager
+        .agent_put(&proxy_path(&id), body)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn delete_proxy_host(
+    id: String,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    manager
+        .agent_delete(&proxy_path(&id))
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn set_proxy_host_enabled(
+    id: String,
+    enabled: bool,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    let action = if enabled { "enable" } else { "disable" };
+    let path = format!("{}/{action}", proxy_path(&id));
+
+    manager.agent_post(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn apply_proxy_config(manager: State<'_, SshManager>) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    manager
+        .agent_post("/api/proxy/apply")
+        .await
+        .map_err(to_agent_err)
+}
+
+fn deployment_path(id: &str) -> String {
+    format!("/api/deployment/{}", percent_encode(id, false))
+}
+
+#[tauri::command]
+pub async fn list_deployments(
+    manager: State<'_, SshManager>,
+) -> Result<Vec<Deployment>, AgentError> {
+    ensure_connected(&manager)?;
+
+    manager
+        .agent_get("/api/deployment")
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn get_deployment(
+    id: String,
+    manager: State<'_, SshManager>,
+) -> Result<Deployment, AgentError> {
+    ensure_connected(&manager)?;
+
+    manager
+        .agent_get(&deployment_path(&id))
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn list_releases(
+    id: String,
+    manager: State<'_, SshManager>,
+) -> Result<Vec<DeploymentRelease>, AgentError> {
+    ensure_connected(&manager)?;
+
+    let path = format!("{}/release", deployment_path(&id));
+
+    manager.agent_get(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn register_release(
+    id: String,
+    tag: String,
+    commit_sha: Option<String>,
+    source_ref: Option<String>,
+    deploy: bool,
+    manager: State<'_, SshManager>,
+) -> Result<ReleaseResponse, AgentError> {
+    ensure_connected(&manager)?;
+
+    let body = serde_json::json!({
+        "tag": tag,
+        "commit_sha": commit_sha,
+        "source_ref": source_ref,
+        "deploy": deploy,
+    })
+    .to_string();
+
+    let path = format!("{}/release", deployment_path(&id));
+
+    manager
+        .agent_post_body(&path, body)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn rollback_deployment(
+    id: String,
+    release_id: String,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    let path = format!(
+        "{}/rollback/{}",
+        deployment_path(&id),
+        percent_encode(&release_id, false)
+    );
+
+    manager.agent_post(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn set_deployment_running(
+    id: String,
+    running: bool,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    let action = if running { "start" } else { "stop" };
+    let path = format!("{}/{action}", deployment_path(&id));
+
+    manager.agent_post(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn get_services(
+    manager: State<'_, SshManager>,
+) -> Result<Vec<AgentService>, AgentError> {
+    ensure_connected(&manager)?;
+
+    manager.agent_get("/api/service").await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn set_service_enabled(
+    id: String,
+    enabled: bool,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    let action = if enabled { "enable" } else { "disable" };
+    let path = format!("/api/service/{}/{action}", percent_encode(&id, false));
+
+    manager.agent_post(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn create_deployment(
+    input: DeploymentInput,
+    manager: State<'_, SshManager>,
+) -> Result<Deployment, AgentError> {
+    ensure_connected(&manager)?;
+
+    let body = serde_json::to_string(&input).map_err(|e| AgentError::Failed(e.to_string()))?;
+
+    manager
+        .agent_post_body("/api/deployment", body)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn update_deployment(
+    id: String,
+    input: DeploymentInput,
+    manager: State<'_, SshManager>,
+) -> Result<Deployment, AgentError> {
+    ensure_connected(&manager)?;
+
+    let body = serde_json::to_string(&input).map_err(|e| AgentError::Failed(e.to_string()))?;
+
+    manager
+        .agent_put(&deployment_path(&id), body)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn delete_deployment(
+    id: String,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    manager
+        .agent_delete(&deployment_path(&id))
+        .await
+        .map_err(to_agent_err)
 }

@@ -127,3 +127,160 @@ export type ParameterWrite = {
   key: string;
   version: number;
 };
+
+export type ProxyKind = "proxy" | "redirect" | "static";
+
+export type TlsMode = "auto" | "custom" | "off";
+
+export type UpstreamScheme = "http" | "https";
+
+export type ProxyHost = {
+  id: string;
+  kind: ProxyKind;
+  priority: number;
+  enabled: boolean;
+  upstream_container: string | null;
+  upstream_host: string | null;
+  upstream_port: number | null;
+  upstream_scheme: UpstreamScheme;
+  redirect_to: string | null;
+  redirect_status: number | null;
+  static_root: string | null;
+  tls_mode: TlsMode;
+  tls_certificate_parameter: string | null;
+  tls_private_key_parameter: string | null;
+  dns_provider_id: string | null;
+  created_at: number;
+  updated_at: number;
+  domains: string[];
+};
+
+export type ProxyStatus = {
+  hosts: number;
+  enabled_hosts: number;
+  last_applied_hash: string | null;
+  pending: boolean;
+};
+
+export type DeploymentStatus =
+  | "pending"
+  | "deploying"
+  | "running"
+  | "failed"
+  | "stopping"
+  | "stopped";
+
+export type Builder = "railpack" | "nixpacks" | "dockerfile";
+
+export type EnvScope = "runtime" | "build" | "both";
+
+export type DeploymentSource = {
+  repository: string;
+  git_ref: string;
+  subdirectory: string | null;
+  credential_key: string | null;
+  builder: Builder;
+  dockerfile_path: string | null;
+  install_command: string | null;
+  build_command: string | null;
+  start_command: string | null;
+};
+
+export type DeploymentEnv = {
+  name: string;
+  scope: EnvScope;
+  value: string | null;
+  parameter_key: string | null;
+};
+
+export type DeploymentVolume = {
+  container_path: string;
+  volume_name: string;
+  read_only: boolean;
+};
+
+export type DeploymentPort = {
+  host_port: number;
+  protocol: "tcp" | "udp";
+  exposed: boolean;
+};
+
+export type DeploymentRelease = {
+  id: string;
+  deployment_id: string;
+  tag: string;
+  image: string;
+  digest: string | null;
+  source_ref: string | null;
+  commit_sha: string | null;
+  created_at: number;
+};
+
+export type Deployment = {
+  id: string;
+  name: string;
+  desired_state: "running" | "stopped";
+  status: DeploymentStatus;
+  last_error: string | null;
+  desired_release_id: string | null;
+  active_release_id: string | null;
+  container_port: number | null;
+  memory_limit_mb: number | null;
+  cpu_shares: number | null;
+  health_path: string | null;
+  health_timeout_seconds: number;
+  proxy_host_id: string | null;
+  retained_releases: number;
+  created_at: number;
+  updated_at: number;
+  source: DeploymentSource | null;
+  env: DeploymentEnv[];
+  volumes: DeploymentVolume[];
+  ports: DeploymentPort[];
+};
+
+export type ReleaseResponse = {
+  release: DeploymentRelease;
+  deploying: boolean;
+};
+
+export type AgentService = {
+  id: string;
+  container: string;
+  enabled: boolean;
+  running: boolean;
+};
+
+export type ToolStatus = {
+  name: string;
+  found: boolean;
+  version: string | null;
+  hint: string;
+};
+
+export type BuildPlan = {
+  deployment_id: string;
+  deployment_name: string;
+  repository: string;
+  git_ref: string;
+  subdirectory: string | null;
+  builder: Builder;
+  dockerfile_path: string | null;
+  install_command: string | null;
+  build_command: string | null;
+  start_command: string | null;
+  uses_credential: boolean;
+  build_env_names: string[];
+  secret_build_env_names: string[];
+  zero_downtime: boolean;
+  tools: ToolStatus[];
+};
+
+export type BuildOutputEvent =
+  | { kind: "Step"; run_id: string; name: string }
+  | { kind: "Stdout"; run_id: string; data: string }
+  | { kind: "Stderr"; run_id: string; data: string }
+  | { kind: "Finished"; run_id: string; tag: string; deploying: boolean }
+  | { kind: "Failed"; run_id: string; error: string };
+
+export const BUILD_OUTPUT_EVENT = "build://output";

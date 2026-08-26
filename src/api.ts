@@ -1,6 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { DeploymentInput } from "./lib/deployment-schema";
+import type { ProxyHostRequest } from "./lib/proxy-schema";
 import type {
   AgentPackage,
+  AgentService,
+  BuildPlan,
+  Deployment,
+  DeploymentRelease,
+  ReleaseResponse,
   AgentVersion,
   CommandOutput,
   ConnectionStatus,
@@ -9,6 +16,8 @@ import type {
   ParameterSummary,
   ParameterWrite,
   ProvisionRun,
+  ProxyHost,
+  ProxyStatus,
   Server,
   SysInfo,
 } from "./types";
@@ -65,3 +74,66 @@ export const putParameter = (key: string, value: string, encrypted: boolean) =>
   invoke<ParameterWrite>("put_parameter", { key, value, encrypted });
 
 export const deleteParameter = (key: string) => invoke<void>("delete_parameter", { key });
+
+export const listProxyHosts = () => invoke<ProxyHost[]>("list_proxy_hosts");
+
+export const getProxyStatus = () => invoke<ProxyStatus>("get_proxy_status");
+
+export const createProxyHost = (input: ProxyHostRequest) =>
+  invoke<ProxyHost>("create_proxy_host", { input });
+
+export const updateProxyHost = (id: string, input: ProxyHostRequest) =>
+  invoke<ProxyHost>("update_proxy_host", { id, input });
+
+export const deleteProxyHost = (id: string) => invoke<void>("delete_proxy_host", { id });
+
+export const setProxyHostEnabled = (id: string, enabled: boolean) =>
+  invoke<void>("set_proxy_host_enabled", { id, enabled });
+
+export const applyProxyConfig = () => invoke<void>("apply_proxy_config");
+
+export const listDeployments = () => invoke<Deployment[]>("list_deployments");
+
+export const getDeployment = (id: string) => invoke<Deployment>("get_deployment", { id });
+
+export const listReleases = (id: string) =>
+  invoke<DeploymentRelease[]>("list_releases", { id });
+
+export const registerRelease = (
+  id: string,
+  tag: string,
+  commitSha: string | null,
+  sourceRef: string | null,
+  deploy: boolean,
+) =>
+  invoke<ReleaseResponse>("register_release", {
+    id,
+    tag,
+    commitSha,
+    sourceRef,
+    deploy,
+  });
+
+export const rollbackDeployment = (id: string, releaseId: string) =>
+  invoke<void>("rollback_deployment", { id, releaseId });
+
+export const setDeploymentRunning = (id: string, running: boolean) =>
+  invoke<void>("set_deployment_running", { id, running });
+
+export const getServices = () => invoke<AgentService[]>("get_services");
+
+export const setServiceEnabled = (id: string, enabled: boolean) =>
+  invoke<void>("set_service_enabled", { id, enabled });
+
+export const getBuildPlan = (id: string) => invoke<BuildPlan>("get_build_plan", { id });
+
+export const runBuild = (runId: string, id: string, deploy: boolean) =>
+  invoke<void>("run_build", { runId, id, deploy });
+
+export const createDeployment = (input: DeploymentInput) =>
+  invoke<Deployment>("create_deployment", { input });
+
+export const updateDeployment = (id: string, input: DeploymentInput) =>
+  invoke<Deployment>("update_deployment", { id, input });
+
+export const deleteDeployment = (id: string) => invoke<void>("delete_deployment", { id });

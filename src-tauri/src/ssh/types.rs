@@ -139,3 +139,221 @@ pub struct ParameterWrite {
     pub key: String,
     pub version: i64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProxyHost {
+    pub id: String,
+    pub kind: String,
+    pub priority: i64,
+    pub enabled: bool,
+    #[serde(default)]
+    pub upstream_container: Option<String>,
+    #[serde(default)]
+    pub upstream_host: Option<String>,
+    #[serde(default)]
+    pub upstream_port: Option<i64>,
+    pub upstream_scheme: String,
+    #[serde(default)]
+    pub redirect_to: Option<String>,
+    #[serde(default)]
+    pub redirect_status: Option<i64>,
+    #[serde(default)]
+    pub static_root: Option<String>,
+    pub tls_mode: String,
+    #[serde(default)]
+    pub tls_certificate_parameter: Option<String>,
+    #[serde(default)]
+    pub tls_private_key_parameter: Option<String>,
+    #[serde(default)]
+    pub dns_provider_id: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub domains: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProxyStatus {
+    pub hosts: i64,
+    pub enabled_hosts: i64,
+    #[serde(default)]
+    pub last_applied_hash: Option<String>,
+    pub pending: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProxyHostInput {
+    pub kind: String,
+    pub domains: Vec<String>,
+    pub priority: i64,
+    pub enabled: bool,
+    pub upstream_container: Option<String>,
+    pub upstream_host: Option<String>,
+    pub upstream_port: Option<i64>,
+    pub upstream_scheme: String,
+    pub redirect_to: Option<String>,
+    pub redirect_status: Option<i64>,
+    pub static_root: Option<String>,
+    pub tls_mode: String,
+    pub tls_certificate_parameter: Option<String>,
+    pub tls_private_key_parameter: Option<String>,
+    pub dns_provider_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentSource {
+    pub repository: String,
+    pub git_ref: String,
+    #[serde(default)]
+    pub subdirectory: Option<String>,
+    #[serde(default)]
+    pub credential_key: Option<String>,
+    pub builder: String,
+    #[serde(default)]
+    pub dockerfile_path: Option<String>,
+    #[serde(default)]
+    pub install_command: Option<String>,
+    #[serde(default)]
+    pub build_command: Option<String>,
+    #[serde(default)]
+    pub start_command: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentEnv {
+    pub name: String,
+    pub scope: String,
+    #[serde(default)]
+    pub value: Option<String>,
+    #[serde(default)]
+    pub parameter_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentVolume {
+    pub container_path: String,
+    pub volume_name: String,
+    pub read_only: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentPort {
+    pub host_port: i64,
+    pub protocol: String,
+    pub exposed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentRelease {
+    pub id: String,
+    pub deployment_id: String,
+    pub tag: String,
+    pub image: String,
+    #[serde(default)]
+    pub digest: Option<String>,
+    #[serde(default)]
+    pub source_ref: Option<String>,
+    #[serde(default)]
+    pub commit_sha: Option<String>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Deployment {
+    pub id: String,
+    pub name: String,
+    pub desired_state: String,
+    pub status: String,
+    #[serde(default)]
+    pub last_error: Option<String>,
+    #[serde(default)]
+    pub desired_release_id: Option<String>,
+    #[serde(default)]
+    pub active_release_id: Option<String>,
+    #[serde(default)]
+    pub container_port: Option<i64>,
+    #[serde(default)]
+    pub memory_limit_mb: Option<i64>,
+    #[serde(default)]
+    pub cpu_shares: Option<i64>,
+    #[serde(default)]
+    pub health_path: Option<String>,
+    pub health_timeout_seconds: i64,
+    #[serde(default)]
+    pub proxy_host_id: Option<String>,
+    pub retained_releases: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+    #[serde(default)]
+    pub source: Option<DeploymentSource>,
+    #[serde(default)]
+    pub env: Vec<DeploymentEnv>,
+    #[serde(default)]
+    pub volumes: Vec<DeploymentVolume>,
+    #[serde(default)]
+    pub ports: Vec<DeploymentPort>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReleaseResponse {
+    pub release: DeploymentRelease,
+    pub deploying: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentService {
+    pub id: String,
+    pub container: String,
+    pub enabled: bool,
+    pub running: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentSourceInput {
+    pub repository: String,
+    pub git_ref: Option<String>,
+    pub subdirectory: Option<String>,
+    pub credential_key: Option<String>,
+    pub builder: Option<String>,
+    pub dockerfile_path: Option<String>,
+    pub install_command: Option<String>,
+    pub build_command: Option<String>,
+    pub start_command: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentEnvInput {
+    pub name: String,
+    pub scope: Option<String>,
+    pub value: Option<String>,
+    pub parameter_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentVolumeInput {
+    pub container_path: String,
+    pub volume_name: Option<String>,
+    pub read_only: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentPortInput {
+    pub host_port: i64,
+    pub protocol: Option<String>,
+    pub exposed: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentInput {
+    pub name: String,
+    pub container_port: Option<i64>,
+    pub memory_limit_mb: Option<i64>,
+    pub cpu_shares: Option<i64>,
+    pub health_path: Option<String>,
+    pub health_timeout_seconds: Option<i64>,
+    pub proxy_host_id: Option<String>,
+    pub retained_releases: Option<i64>,
+    pub source: Option<DeploymentSourceInput>,
+    pub env: Option<Vec<DeploymentEnvInput>>,
+    pub volumes: Option<Vec<DeploymentVolumeInput>>,
+    pub ports: Option<Vec<DeploymentPortInput>>,
+}
