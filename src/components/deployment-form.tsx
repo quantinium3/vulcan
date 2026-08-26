@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { Globe, Loader2, Network, Plus, Server, Trash2, TriangleAlert } from "lucide-react";
 import { listProxyHosts } from "@/api";
+import { ParameterPicker } from "@/components/parameter-picker";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -432,17 +433,14 @@ export function DeploymentForm({
                 return (
                   <Field data-invalid={isInvalid}>
                     <FieldLabel htmlFor={field.name}>Git credential</FieldLabel>
-                    <Input
+                    <ParameterPicker
                       id={field.name}
-                      name={field.name}
                       value={field.state.value}
                       onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      aria-invalid={isInvalid}
-                      className="font-mono"
+                      onChange={field.handleChange}
+                      invalid={isInvalid}
                       placeholder="/github/token"
-                      autoComplete="off"
-                      spellCheck={false}
+                      secretsOnly
                     />
                     <FieldDescription>
                       Optional. A parameter key holding a token, for private repositories.
@@ -684,17 +682,14 @@ export function DeploymentForm({
                             <form.Field
                               name={`env[${i}].parameterKey`}
                               children={(sub) => (
-                                <Input
+                                <ParameterPicker
                                   value={sub.state.value}
                                   onBlur={sub.handleBlur}
-                                  onChange={(e) => sub.handleChange(e.target.value)}
-                                  aria-invalid={
+                                  onChange={sub.handleChange}
+                                  invalid={
                                     sub.state.meta.isTouched && !sub.state.meta.isValid
                                   }
-                                  className="font-mono"
                                   placeholder="/app/db/url"
-                                  autoComplete="off"
-                                  spellCheck={false}
                                 />
                               )}
                             />

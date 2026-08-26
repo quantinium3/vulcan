@@ -327,3 +327,8 @@ export type SystemUnit = {
   sub: string;
   description: string;
 };
+
+export type RetentionResult = {
+  pruned_releases: number;
+  garbage_collected: boolean;
+};

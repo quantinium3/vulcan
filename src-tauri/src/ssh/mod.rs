@@ -7,8 +7,8 @@ pub use types::{
     AgentError, AgentLine, AgentPackage, AgentService, AgentVersion, Chunk, CommandOutput,
     ConnectionStatus, Deployment, DeploymentInput, DeploymentRelease, ParameterDetail,
     ParameterSummary,
-    ParameterWrite, ProxyHost, ProxyHostInput, ProxyStatus, ReleaseResponse, SysInfo,
-    SystemUnit,
+    ParameterWrite, ProxyHost, ProxyHostInput, ProxyStatus, ReleaseResponse, RetentionResult,
+    SysInfo, SystemUnit,
 };
 
 use sqlx::SqlitePool;
@@ -956,4 +956,16 @@ pub async fn read_journal(
     }
 
     Ok(lines)
+}
+
+#[tauri::command]
+pub async fn run_retention(
+    manager: State<'_, SshManager>,
+) -> Result<RetentionResult, AgentError> {
+    ensure_connected(&manager)?;
+
+    manager
+        .agent_post_json("/api/deployment/retention")
+        .await
+        .map_err(to_agent_err)
 }

@@ -400,3 +400,9 @@ pub struct SystemUnit {
     pub sub: String,
     pub description: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RetentionResult {
+    pub pruned_releases: i64,
+    pub garbage_collected: bool,
+}

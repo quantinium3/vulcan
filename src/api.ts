@@ -19,6 +19,7 @@ import type {
   ProvisionRun,
   ProxyHost,
   ProxyStatus,
+  RetentionResult,
   Server,
   SysInfo,
   SystemUnit,
@@ -171,3 +172,5 @@ export const listSystemUnits = () => invoke<SystemUnit[]>("list_system_units");
 
 export const readJournal = (unit: string | null, tail: number, since: string | null) =>
   invoke<AgentLine[]>("read_journal", { unit, tail, since });
+
+export const runRetention = () => invoke<RetentionResult>("run_retention");
