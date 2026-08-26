@@ -156,8 +156,8 @@ export function AddServerForm() {
                   autoComplete="off"
                 />
                 <FieldDescription>
-                  Use root, or any user with passwordless sudo. Provisioning installs Docker, Caddy
-                  and a systemd unit, so it cannot answer a sudo password prompt.
+                  Use root, or any user with passwordless sudo. Provisioning installs Docker and a
+                  systemd unit, so it cannot answer a sudo password prompt.
                 </FieldDescription>
                 {isInvalid && <FieldError errors={field.state.meta.errors} />}
               </Field>
@@ -244,10 +244,11 @@ export function AddServerForm() {
           <TriangleAlert className="size-4" />
           <AlertTitle>Adding this server provisions it immediately</AlertTitle>
           <AlertDescription>
-            Vulcan connects over SSH, installs Docker, starts Caddy as a container on ports 80 and
-            443, and installs the arges agent as a systemd service. This needs root: log in as root,
-            or as a user whose sudoers entry is NOPASSWD. An existing Docker install or Caddy
-            container is left alone. Progress appears on the Overview page.
+            Vulcan connects over SSH, installs Docker, and installs the arges agent as a systemd
+            service. The agent then starts its own reverse proxy on ports 80 and 443 and a private
+            image registry. This needs root: log in as root, or as a user whose sudoers entry is
+            NOPASSWD. An existing Docker install is left alone. Progress appears on the Overview
+            page.
           </AlertDescription>
         </Alert>
 

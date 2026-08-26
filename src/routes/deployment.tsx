@@ -4,6 +4,7 @@ import { TriangleAlert } from "lucide-react";
 import { BuildSheet } from "@/components/build-sheet";
 import { DeploymentSheet, type DeploymentSheetTarget } from "@/components/deployment-sheet";
 import { DeploymentsCard } from "@/components/deployments-card";
+import { ReleasesSheet } from "@/components/releases-sheet";
 import { ServerOverview } from "@/components/server-overview";
 import {
   AlertDialog,
@@ -27,9 +28,10 @@ export const Route = createFileRoute("/deployment")({
 
 function Deployments() {
   const { servers, loaded, selected } = useConnection();
-  const { state, refreshing, refresh, setRunning, save, remove } = useDeployments();
+  const { state, refreshing, refresh, setRunning, save, remove, rollback } = useDeployments();
 
   const [building, setBuilding] = useState<Deployment | null>(null);
+  const [history, setHistory] = useState<Deployment | null>(null);
   const [target, setTarget] = useState<DeploymentSheetTarget | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Deployment | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -81,6 +83,15 @@ function Deployments() {
           setDeleteError(null);
           setPendingDelete(deployment);
         }}
+        onHistory={setHistory}
+      />
+
+      <ReleasesSheet
+        deployment={history}
+        onOpenChange={(open) => {
+          if (!open) setHistory(null);
+        }}
+        onRollback={rollback}
       />
 
       <DeploymentSheet

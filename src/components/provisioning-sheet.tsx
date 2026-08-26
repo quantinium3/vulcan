@@ -29,7 +29,7 @@ export function ProvisioningSheet({ serverId }: { serverId: number }) {
   const outcome = !run
     ? "This server has never been provisioned."
     : running
-      ? "Installing Docker, Caddy and the arges agent…"
+      ? "Installing Docker and the arges agent…"
       : succeeded
         ? "Setup completed successfully."
         : run.status === "cancelled"

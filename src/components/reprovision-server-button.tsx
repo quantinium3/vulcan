@@ -69,9 +69,9 @@ export function ReprovisionServerButton({ server }: Props) {
           <AlertDialogTitle>Reprovision {server.name}?</AlertDialogTitle>
           <AlertDialogDescription>
             This re-runs the setup script over SSH to upgrade the arges agent to the version Vulcan
-            ships, then restarts the service. Docker and the Caddy container are left as they are.
-            The agent is briefly unavailable while it restarts. Follow the output in the
-            provisioning logs.
+            ships, then restarts the service. Docker is left as it is, and the agent brings its own
+            proxy and registry containers back up. The agent is briefly unavailable while it
+            restarts. Follow the output in the provisioning logs.
           </AlertDialogDescription>
         </AlertDialogHeader>
 

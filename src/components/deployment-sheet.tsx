@@ -63,6 +63,7 @@ export function DeploymentSheet({ target, onOpenChange, onSave }: Props) {
   const [proxyHosts, setProxyHosts] = useState<ProxyHost[]>([]);
 
   const editing = target?.mode === "edit" ? target.deployment : null;
+  const extraPorts = editing !== null && editing.ports.length > 1;
 
   const form = useForm({
     defaultValues: defaultDeploymentValues(),
@@ -121,6 +122,17 @@ export function DeploymentSheet({ target, onOpenChange, onSave }: Props) {
           }}
         >
           <FieldGroup>
+            {extraPorts && (
+              <Alert variant="destructive">
+                <TriangleAlert className="size-4" />
+                <AlertTitle>This deployment publishes several host ports</AlertTitle>
+                <AlertDescription>
+                  The form only models one, so saving here would drop the rest. Edit it
+                  through the agent API instead.
+                </AlertDescription>
+              </Alert>
+            )}
+
             <form.Field
               name="name"
               children={(field) => {
@@ -898,7 +910,7 @@ export function DeploymentSheet({ target, onOpenChange, onSave }: Props) {
                 </Button>
                 <Button
                   type="button"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || extraPorts}
                   onClick={() => form.handleSubmit()}
                 >
                   {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}

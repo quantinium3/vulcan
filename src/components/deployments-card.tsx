@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Hammer,
+  History,
   Pencil,
   Play,
   Plus,
@@ -39,6 +40,7 @@ type Props = {
   onCreate: () => void;
   onEdit: (deployment: Deployment) => void;
   onDelete: (deployment: Deployment) => void;
+  onHistory: (deployment: Deployment) => void;
 };
 
 const STATUS_VARIANT: Record<DeploymentStatus, "default" | "secondary" | "outline"> = {
@@ -67,6 +69,7 @@ function DeploymentRow({
   onToggle,
   onEdit,
   onDelete,
+  onHistory,
 }: {
   deployment: Deployment;
   busy: boolean;
@@ -74,6 +77,7 @@ function DeploymentRow({
   onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onHistory: () => void;
 }) {
   const settled =
     deployment.active_release_id !== null &&
@@ -130,6 +134,15 @@ function DeploymentRow({
           variant="ghost"
           size="icon"
           className="text-muted-foreground size-8"
+          onClick={onHistory}
+          aria-label={`Release history for ${deployment.name}`}
+        >
+          <History className="size-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground size-8"
           onClick={onEdit}
           aria-label={`Edit ${deployment.name}`}
         >
@@ -169,6 +182,7 @@ export function DeploymentsCard({
   onCreate,
   onEdit,
   onDelete,
+  onHistory,
 }: Props) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -233,6 +247,7 @@ export function DeploymentsCard({
             onToggle={() => toggle(deployment)}
             onEdit={() => onEdit(deployment)}
             onDelete={() => onDelete(deployment)}
+            onHistory={() => onHistory(deployment)}
           />
         ))}
       </div>
