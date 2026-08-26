@@ -1,5 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Globe, KeyRound, LayoutDashboard, Package, Rocket } from "lucide-react";
+import {
+  Globe,
+  KeyRound,
+  LayoutDashboard,
+  Package,
+  Rocket,
+  SquareTerminal,
+} from "lucide-react";
 import { ServerSwitcher } from "@/components/server-switcher";
 import {
   Sidebar,
@@ -20,6 +27,7 @@ const NAV_ITEMS = [
   { title: "Parameters", to: "/parameter", icon: KeyRound },
   { title: "Proxy", to: "/proxy", icon: Globe },
   { title: "Deployments", to: "/deployment", icon: Rocket },
+  { title: "Command center", to: "/command-center", icon: SquareTerminal },
 ] as const;
 
 export function AppSidebar() {

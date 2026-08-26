@@ -688,3 +688,51 @@ pub async fn delete_deployment(
         .await
         .map_err(to_agent_err)
 }
+
+#[tauri::command]
+pub async fn open_shell(
+    session_id: String,
+    cols: u32,
+    rows: u32,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    manager
+        .open_shell(session_id, cols, rows)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn write_shell(
+    session_id: String,
+    data: String,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    manager
+        .write_shell(&session_id, &data)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn resize_shell(
+    session_id: String,
+    cols: u32,
+    rows: u32,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    manager
+        .resize_shell(&session_id, cols, rows)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn close_shell(
+    session_id: String,
+    manager: State<'_, SshManager>,
+) -> Result<bool, AgentError> {
+    Ok(manager.close_shell(&session_id).await)
+}

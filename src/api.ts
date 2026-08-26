@@ -137,3 +137,15 @@ export const updateDeployment = (id: string, input: DeploymentInput) =>
   invoke<Deployment>("update_deployment", { id, input });
 
 export const deleteDeployment = (id: string) => invoke<void>("delete_deployment", { id });
+
+export const openShell = (sessionId: string, cols: number, rows: number) =>
+  invoke<void>("open_shell", { sessionId, cols, rows });
+
+export const writeShell = (sessionId: string, data: string) =>
+  invoke<void>("write_shell", { sessionId, data });
+
+export const resizeShell = (sessionId: string, cols: number, rows: number) =>
+  invoke<void>("resize_shell", { sessionId, cols, rows });
+
+export const closeShell = (sessionId: string) =>
+  invoke<boolean>("close_shell", { sessionId });

@@ -4,7 +4,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
-use russh::client::{self, AuthResult, Config, Handle};
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
+use russh::client::{self, AuthResult, Config, Handle, Msg};
+use russh::ChannelWriteHalf;
 use russh::keys::{load_secret_key, HashAlg, PrivateKeyWithHashAlg};
 use russh::{ChannelMsg, Disconnect};
 use serde::de::DeserializeOwned;
@@ -17,10 +20,13 @@ use tokio::time::sleep;
 use crate::db::provision_runs;
 use crate::db::servers::{self, Server};
 use crate::ssh::handler::SshHandler;
-use crate::ssh::types::{ApiResponse, Chunk, CommandOutput, ConnectionStatus, ScriptOutputEvent};
+use crate::ssh::types::{
+    ApiResponse, Chunk, CommandOutput, ConnectionStatus, ScriptOutputEvent, TerminalEvent,
+};
 
 const STATUS_EVENT: &str = "ssh://status-changed";
 const SCRIPT_OUTPUT_EVENT: &str = "ssh://script-output";
+const TERMINAL_EVENT: &str = "ssh://terminal";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const RUN_COMMAND_WAIT: Duration = Duration::from_secs(10);
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
@@ -58,6 +64,7 @@ pub struct SshManager {
     pool: SqlitePool,
     app: AppHandle,
     streams: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
+    shells: Arc<Mutex<HashMap<String, ChannelWriteHalf<Msg>>>>,
 }
 
 enum Step {
@@ -93,6 +100,7 @@ impl SshManager {
             pool,
             app,
             streams: Arc::new(Mutex::new(HashMap::new())),
+            shells: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -409,6 +417,120 @@ impl SshManager {
         self.agent_request("POST", path, None)
             .await?
             .ok_or_else(|| anyhow!("agent returned no data for {path}"))
+    }
+
+    /// Opens an interactive login shell on a PTY. Output is emitted as
+    /// base64 so a multi-byte character split across two reads survives the
+    /// trip to the terminal intact.
+    pub async fn open_shell(&self, session_id: String, cols: u32, rows: u32) -> Result<()> {
+        self.wait_until_connected(RUN_COMMAND_WAIT).await?;
+
+        let handle = {
+            let inner = self.inner.lock().await;
+            inner
+                .handle
+                .clone()
+                .ok_or_else(|| anyhow!("not connected"))?
+        };
+
+        let channel = handle
+            .channel_open_session()
+            .await
+            .context("failed to open a shell channel")?;
+
+        channel
+            .request_pty(true, "xterm-256color", cols, rows, 0, 0, &[])
+            .await
+            .context("the server refused a pseudo-terminal")?;
+        channel
+            .request_shell(true)
+            .await
+            .context("the server refused a shell")?;
+
+        let (mut read_half, write_half) = channel.split();
+
+        self.shells
+            .lock()
+            .await
+            .insert(session_id.clone(), write_half);
+
+        let manager = self.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut exit_code = None;
+
+            while let Some(msg) = read_half.wait().await {
+                match msg {
+                    ChannelMsg::Data { ref data } => {
+                        manager.emit_terminal(TerminalEvent::Output {
+                            session_id: session_id.clone(),
+                            data: BASE64.encode(&data[..]),
+                        });
+                    }
+                    ChannelMsg::ExtendedData { ref data, .. } => {
+                        manager.emit_terminal(TerminalEvent::Output {
+                            session_id: session_id.clone(),
+                            data: BASE64.encode(&data[..]),
+                        });
+                    }
+                    ChannelMsg::ExitStatus { exit_status } => exit_code = Some(exit_status),
+                    ChannelMsg::Eof | ChannelMsg::Close => break,
+                    _ => {}
+                }
+            }
+
+            manager.shells.lock().await.remove(&session_id);
+            manager.emit_terminal(TerminalEvent::Closed {
+                session_id,
+                exit_code,
+            });
+        });
+
+        Ok(())
+    }
+
+    pub async fn write_shell(&self, session_id: &str, data: &str) -> Result<()> {
+        let payload = BASE64
+            .decode(data)
+            .context("the terminal sent malformed input")?;
+
+        let shells = self.shells.lock().await;
+        let shell = shells
+            .get(session_id)
+            .ok_or_else(|| anyhow!("that terminal session is no longer open"))?;
+
+        shell
+            .data_bytes(payload)
+            .await
+            .context("failed to write to the shell")
+    }
+
+    pub async fn resize_shell(&self, session_id: &str, cols: u32, rows: u32) -> Result<()> {
+        let shells = self.shells.lock().await;
+        let Some(shell) = shells.get(session_id) else {
+            return Ok(());
+        };
+
+        shell
+            .window_change(cols, rows, 0, 0)
+            .await
+            .context("failed to resize the shell")
+    }
+
+    pub async fn close_shell(&self, session_id: &str) -> bool {
+        let shell = self.shells.lock().await.remove(session_id);
+
+        match shell {
+            Some(shell) => {
+                let _ = shell.eof().await;
+                let _ = shell.close().await;
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn emit_terminal(&self, event: TerminalEvent) {
+        let _ = self.app.emit(TERMINAL_EVENT, event);
     }
 
     pub async fn open_tunnel(&self, remote_host: &str, remote_port: u32) -> Result<Tunnel> {

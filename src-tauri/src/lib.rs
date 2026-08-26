@@ -79,6 +79,10 @@ pub fn run() {
             ssh::set_deployment_running,
             ssh::get_services,
             ssh::set_service_enabled,
+            ssh::open_shell,
+            ssh::write_shell,
+            ssh::resize_shell,
+            ssh::close_shell,
             build::get_build_plan,
             build::run_build,
         ])

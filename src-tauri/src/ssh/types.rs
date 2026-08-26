@@ -26,6 +26,19 @@ pub struct CommandOutput {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind")]
+pub enum TerminalEvent {
+    Output {
+        session_id: String,
+        data: String,
+    },
+    Closed {
+        session_id: String,
+        exit_code: Option<u32>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind")]
 pub enum ScriptOutputEvent {
     Stdout {
         run_id: String,

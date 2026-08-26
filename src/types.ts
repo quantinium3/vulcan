@@ -284,3 +284,9 @@ export type BuildOutputEvent =
   | { kind: "Failed"; run_id: string; error: string };
 
 export const BUILD_OUTPUT_EVENT = "build://output";
+
+export type TerminalEvent =
+  | { kind: "Output"; session_id: string; data: string }
+  | { kind: "Closed"; session_id: string; exit_code: number | null };
+
+export const TERMINAL_EVENT = "ssh://terminal";
