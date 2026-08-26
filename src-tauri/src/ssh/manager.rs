@@ -21,12 +21,14 @@ use crate::db::provision_runs;
 use crate::db::servers::{self, Server};
 use crate::ssh::handler::SshHandler;
 use crate::ssh::types::{
-    ApiResponse, Chunk, CommandOutput, ConnectionStatus, ScriptOutputEvent, TerminalEvent,
+    ApiResponse, Chunk, CommandOutput, ConnectionStatus, LogStreamEvent, ScriptOutputEvent,
+    TerminalEvent,
 };
 
 const STATUS_EVENT: &str = "ssh://status-changed";
 const SCRIPT_OUTPUT_EVENT: &str = "ssh://script-output";
 const TERMINAL_EVENT: &str = "ssh://terminal";
+const LOG_STREAM_EVENT: &str = "ssh://log-stream";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const RUN_COMMAND_WAIT: Duration = Duration::from_secs(10);
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
@@ -65,6 +67,7 @@ pub struct SshManager {
     app: AppHandle,
     streams: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
     shells: Arc<Mutex<HashMap<String, ChannelWriteHalf<Msg>>>>,
+    log_streams: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
 }
 
 enum Step {
@@ -101,6 +104,7 @@ impl SshManager {
             app,
             streams: Arc::new(Mutex::new(HashMap::new())),
             shells: Arc::new(Mutex::new(HashMap::new())),
+            log_streams: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -590,6 +594,101 @@ impl SshManager {
         })
     }
 
+    /// Follows a server-sent-events endpoint on the agent socket. One
+    /// connection carries both the replayed backlog and the live tail, so this
+    /// is opened once and held — never polled.
+    pub async fn agent_sse(&self, stream_id: String, path: &str) -> Result<()> {
+        self.wait_until_connected(RUN_COMMAND_WAIT).await?;
+
+        let handle = {
+            let inner = self.inner.lock().await;
+            inner
+                .handle
+                .clone()
+                .ok_or_else(|| anyhow!("not connected"))?
+        };
+
+        let mut channel = handle
+            .channel_open_session()
+            .await
+            .context("failed to open a log channel")?;
+
+        // -N disables curl's buffering, without which frames arrive in bursts.
+        let command = format!(
+            "if [ \"$(id -u)\" -eq 0 ]; then CURL=curl; else CURL=\"sudo -n curl\"; fi; \
+             $CURL -sS -N --unix-socket {AGENT_SOCKET} 'http://localhost{path}'"
+        );
+        channel
+            .exec(true, command.as_str())
+            .await
+            .context("failed to start the log stream")?;
+
+        let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
+        self.log_streams
+            .lock()
+            .await
+            .insert(stream_id.clone(), cancel_tx);
+
+        let manager = self.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut buffer: Vec<u8> = Vec::new();
+            let mut event: Option<String> = None;
+            let mut data: Vec<String> = Vec::new();
+            let mut reason: Option<String> = None;
+
+            loop {
+                let msg = tokio::select! {
+                    _ = &mut cancel_rx => {
+                        reason = Some("cancelled".to_string());
+                        break;
+                    }
+                    msg = channel.wait() => msg,
+                };
+
+                let Some(msg) = msg else { break };
+
+                match msg {
+                    ChannelMsg::Data { data: ref chunk } => buffer.extend_from_slice(chunk),
+                    ChannelMsg::ExtendedData { data: ref chunk, .. } => {
+                        let text = String::from_utf8_lossy(chunk).trim().to_string();
+                        if !text.is_empty() {
+                            reason = Some(text);
+                        }
+                    }
+                    ChannelMsg::Eof | ChannelMsg::Close => break,
+                    _ => {}
+                }
+
+                for (name, payload) in drain_frames(&mut buffer, &mut event, &mut data) {
+                    manager.emit_log(LogStreamEvent::Frame {
+                        stream_id: stream_id.clone(),
+                        event: name,
+                        data: payload,
+                    });
+                }
+            }
+
+            manager.log_streams.lock().await.remove(&stream_id);
+            manager.emit_log(LogStreamEvent::Closed { stream_id, reason });
+        });
+
+        Ok(())
+    }
+
+    pub async fn cancel_sse(&self, stream_id: &str) -> bool {
+        match self.log_streams.lock().await.remove(stream_id) {
+            Some(sender) => {
+                let _ = sender.send(());
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn emit_log(&self, event: LogStreamEvent) {
+        let _ = self.app.emit(LOG_STREAM_EVENT, event);
+    }
+
     pub async fn agent_post_body<T: DeserializeOwned>(
         &self,
         path: &str,
@@ -880,4 +979,86 @@ fn trim_chunks(chunks: &[Chunk], budget: usize) -> Vec<Chunk> {
         },
     );
     kept
+}
+
+/// Pulls complete SSE frames out of `buffer`, carrying partial state in
+/// `event` and `data` so a frame split across two reads still assembles. A
+/// frame ends at a blank line; comment lines (keep-alives) are ignored.
+fn drain_frames(
+    buffer: &mut Vec<u8>,
+    event: &mut Option<String>,
+    data: &mut Vec<String>,
+) -> Vec<(String, String)> {
+    let mut frames = Vec::new();
+
+    while let Some(index) = buffer.iter().position(|byte| *byte == b'\n') {
+        let raw = buffer.drain(..=index).collect::<Vec<_>>();
+        let line = String::from_utf8_lossy(&raw);
+        let line = line.trim_end_matches(['\r', '\n']);
+
+        if line.is_empty() {
+            if let Some(name) = event.take() {
+                frames.push((name, data.join("\n")));
+            }
+            data.clear();
+        } else if let Some(rest) = line.strip_prefix("event:") {
+            *event = Some(rest.trim().to_string());
+        } else if let Some(rest) = line.strip_prefix("data:") {
+            data.push(rest.strip_prefix(' ').unwrap_or(rest).to_string());
+        }
+    }
+
+    frames
+}
+
+#[cfg(test)]
+mod tests {
+    use super::drain_frames;
+
+    fn run(chunks: &[&str]) -> Vec<(String, String)> {
+        let mut buffer = Vec::new();
+        let mut event = None;
+        let mut data = Vec::new();
+        let mut frames = Vec::new();
+
+        for chunk in chunks {
+            buffer.extend_from_slice(chunk.as_bytes());
+            frames.extend(drain_frames(&mut buffer, &mut event, &mut data));
+        }
+
+        frames
+    }
+
+    #[test]
+    fn parses_a_container_frame() {
+        let frames = run(&["event: container\ndata: {\"container\":\"x\"}\n\n"]);
+        assert_eq!(
+            frames,
+            vec![("container".to_string(), "{\"container\":\"x\"}".to_string())]
+        );
+    }
+
+    #[test]
+    fn assembles_a_frame_split_across_reads() {
+        let frames = run(&["event: li", "ne\ndata: hel", "lo\n\n"]);
+        assert_eq!(frames, vec![("line".to_string(), "hello".to_string())]);
+    }
+
+    #[test]
+    fn keeps_an_empty_log_line() {
+        let frames = run(&["event: line\ndata:\n\n"]);
+        assert_eq!(frames, vec![("line".to_string(), String::new())]);
+    }
+
+    #[test]
+    fn ignores_keep_alive_comments() {
+        let frames = run(&[":\n\n", "event: line\ndata: after\n\n"]);
+        assert_eq!(frames, vec![("line".to_string(), "after".to_string())]);
+    }
+
+    #[test]
+    fn joins_multi_line_data() {
+        let frames = run(&["event: line\ndata: one\ndata: two\n\n"]);
+        assert_eq!(frames, vec![("line".to_string(), "one\ntwo".to_string())]);
+    }
 }

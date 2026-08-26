@@ -26,6 +26,20 @@ pub struct CommandOutput {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind")]
+pub enum LogStreamEvent {
+    Frame {
+        stream_id: String,
+        event: String,
+        data: String,
+    },
+    Closed {
+        stream_id: String,
+        reason: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind")]
 pub enum TerminalEvent {
     Output {
         session_id: String,
@@ -369,4 +383,12 @@ pub struct DeploymentInput {
     pub env: Option<Vec<DeploymentEnvInput>>,
     pub volumes: Option<Vec<DeploymentVolumeInput>>,
     pub ports: Option<Vec<DeploymentPortInput>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentLine {
+    pub at: i64,
+    pub level: String,
+    pub target: String,
+    pub message: String,
 }

@@ -290,3 +290,33 @@ export type TerminalEvent =
   | { kind: "Closed"; session_id: string; exit_code: number | null };
 
 export const TERMINAL_EVENT = "ssh://terminal";
+
+export type LogStreamEvent =
+  | { kind: "Frame"; stream_id: string; event: string; data: string }
+  | { kind: "Closed"; stream_id: string; reason: string | null };
+
+export const LOG_STREAM_EVENT = "ssh://log-stream";
+
+export type ContainerMarker = {
+  container: string;
+  source: string;
+  release: string | null;
+};
+
+export type StreamEnd = {
+  container: string;
+  reason: string;
+};
+
+export type AgentMarker = {
+  source: string;
+  version: string;
+  buffered: number;
+};
+
+export type AgentLine = {
+  at: number;
+  level: string;
+  target: string;
+  message: string;
+};

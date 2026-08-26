@@ -2,9 +2,9 @@
 set -euo pipefail
 
 DOCKER_INSTALL_URL='https://get.docker.com'
-BINARY_BASE_URL='https://github.com/quantinium3/arges/releases/download/v0.3.5'
-BINARY_SHA256_X86_64='729427f91145cf1ee821e3e1ca1c4fa6ec37b9d25333f9487fc92551848b4aa6'
-BINARY_SHA256_AARCH64='aa9ddf7943df3e666c4ecd4f734b8510d3b1d6f53226dcadbce4e69590420d32'
+BINARY_BASE_URL='https://github.com/quantinium3/arges/releases/download/v0.3.8'
+BINARY_SHA256_X86_64='70e274a7f56fe2130c576a43b534974f55c91b9816388d277623689d3826daaa'
+BINARY_SHA256_AARCH64='c2521abe6ff0c5bd777d7f806af54548c4da56b5c0b97257820ef7e9ceb291cc'
 SERVICE_NAME='arges'
 SOCKET_PATH='/run/arges/arges.sock'
 CONFIG_DIR='/etc/arges'

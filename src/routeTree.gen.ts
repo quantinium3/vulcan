@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AgentLogsRouteImport } from './routes/agent-logs'
 import { Route as CommandCenterRouteImport } from './routes/command-center'
 import { Route as PackageRouteImport } from './routes/package'
 import { Route as ParameterRouteImport } from './routes/parameter'
@@ -21,6 +22,11 @@ import { Route as ServerNewRouteImport } from './routes/server/new'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentLogsRoute = AgentLogsRouteImport.update({
+  id: '/agent-logs',
+  path: '/agent-logs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommandCenterRoute = CommandCenterRouteImport.update({
@@ -49,9 +55,9 @@ const DeploymentIndexRoute = DeploymentIndexRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeploymentIdRoute = DeploymentIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => DeploymentRoute,
+  id: '/deployment/$id',
+  path: '/deployment/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ServerNewRoute = ServerNewRouteImport.update({
   id: '/server/new',
@@ -61,6 +67,7 @@ const ServerNewRoute = ServerNewRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agent-logs': typeof AgentLogsRoute
   '/command-center': typeof CommandCenterRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
@@ -71,6 +78,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agent-logs': typeof AgentLogsRoute
   '/command-center': typeof CommandCenterRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
@@ -82,6 +90,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agent-logs': typeof AgentLogsRoute
   '/command-center': typeof CommandCenterRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
@@ -94,6 +103,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/agent-logs'
     | '/command-center'
     | '/package'
     | '/parameter'
@@ -104,6 +114,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/agent-logs'
     | '/command-center'
     | '/package'
     | '/parameter'
@@ -114,6 +125,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/agent-logs'
     | '/command-center'
     | '/package'
     | '/parameter'
@@ -125,10 +137,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgentLogsRoute: typeof AgentLogsRoute
   CommandCenterRoute: typeof CommandCenterRoute
   PackageRoute: typeof PackageRoute
   ParameterRoute: typeof ParameterRoute
   ProxyRoute: typeof ProxyRoute
+  DeploymentIdRoute: typeof DeploymentIdRoute
   ServerNewRoute: typeof ServerNewRoute
   DeploymentIndexRoute: typeof DeploymentIndexRoute
 }
@@ -140,6 +154,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent-logs': {
+      id: '/agent-logs'
+      path: '/agent-logs'
+      fullPath: '/agent-logs'
+      preLoaderRoute: typeof AgentLogsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/command-center': {
@@ -179,10 +200,10 @@ declare module '@tanstack/react-router' {
     }
     '/deployment/$id': {
       id: '/deployment/$id'
-      path: '/$id'
+      path: '/deployment/$id'
       fullPath: '/deployment/$id'
       preLoaderRoute: typeof DeploymentIdRouteImport
-      parentRoute: typeof DeploymentRoute
+      parentRoute: typeof rootRouteImport
     }
     '/server/new': {
       id: '/server/new'
@@ -196,10 +217,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgentLogsRoute: AgentLogsRoute,
   CommandCenterRoute: CommandCenterRoute,
   PackageRoute: PackageRoute,
   ParameterRoute: ParameterRoute,
   ProxyRoute: ProxyRoute,
+  DeploymentIdRoute: DeploymentIdRoute,
   ServerNewRoute: ServerNewRoute,
   DeploymentIndexRoute: DeploymentIndexRoute,
 }

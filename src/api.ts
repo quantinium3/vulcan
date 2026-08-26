@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { DeploymentInput } from "./lib/deployment-schema";
 import type { ProxyHostRequest } from "./lib/proxy-schema";
 import type {
+  AgentLine,
   AgentPackage,
   AgentService,
   BuildPlan,
@@ -149,3 +150,18 @@ export const resizeShell = (sessionId: string, cols: number, rows: number) =>
 
 export const closeShell = (sessionId: string) =>
   invoke<boolean>("close_shell", { sessionId });
+
+export const followDeploymentLogs = (streamId: string, id: string, tail: number) =>
+  invoke<void>("follow_deployment_logs", { streamId, id, tail });
+
+export const followServiceLogs = (streamId: string, id: string, tail: number) =>
+  invoke<void>("follow_service_logs", { streamId, id, tail });
+
+export const followAgentLogs = (streamId: string, tail: number) =>
+  invoke<void>("follow_agent_logs", { streamId, tail });
+
+export const getAgentLogHistory = (tail: number, since: string | null) =>
+  invoke<AgentLine[]>("get_agent_log_history", { tail, since });
+
+export const cancelLogStream = (streamId: string) =>
+  invoke<boolean>("cancel_log_stream", { streamId });

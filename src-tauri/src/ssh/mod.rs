@@ -4,7 +4,7 @@ mod types;
 
 pub use manager::SshManager;
 pub use types::{
-    AgentError, AgentPackage, AgentService, AgentVersion, Chunk, CommandOutput,
+    AgentError, AgentLine, AgentPackage, AgentService, AgentVersion, Chunk, CommandOutput,
     ConnectionStatus, Deployment, DeploymentInput, DeploymentRelease, ParameterDetail,
     ParameterSummary,
     ParameterWrite, ProxyHost, ProxyHostInput, ProxyStatus, ReleaseResponse, SysInfo,
@@ -735,4 +735,81 @@ pub async fn close_shell(
     manager: State<'_, SshManager>,
 ) -> Result<bool, AgentError> {
     Ok(manager.close_shell(&session_id).await)
+}
+
+#[tauri::command]
+pub async fn follow_deployment_logs(
+    stream_id: String,
+    id: String,
+    tail: i64,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    let path = format!("{}/logs?tail={tail}", deployment_path(&id));
+
+    manager
+        .agent_sse(stream_id, &path)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn follow_service_logs(
+    stream_id: String,
+    id: String,
+    tail: i64,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    let path = format!(
+        "/api/service/{}/logs?tail={tail}",
+        percent_encode(&id, false)
+    );
+
+    manager
+        .agent_sse(stream_id, &path)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn follow_agent_logs(
+    stream_id: String,
+    tail: i64,
+    manager: State<'_, SshManager>,
+) -> Result<(), AgentError> {
+    ensure_connected(&manager)?;
+
+    let path = format!("/api/agent/logs?tail={tail}");
+
+    manager
+        .agent_sse(stream_id, &path)
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn get_agent_log_history(
+    tail: i64,
+    since: Option<String>,
+    manager: State<'_, SshManager>,
+) -> Result<Vec<AgentLine>, AgentError> {
+    ensure_connected(&manager)?;
+
+    let mut path = format!("/api/agent/logs/history?tail={tail}");
+    if let Some(since) = since.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        path.push_str(&format!("&since={}", percent_encode(since, false)));
+    }
+
+    manager.agent_get(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn cancel_log_stream(
+    stream_id: String,
+    manager: State<'_, SshManager>,
+) -> Result<bool, AgentError> {
+    Ok(manager.cancel_sse(&stream_id).await)
 }
