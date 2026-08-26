@@ -1,14 +1,13 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
+  ChevronRight,
   Hammer,
-  History,
-  Pencil,
   Play,
   Plus,
   RotateCw,
   Rocket,
   Square,
-  Trash2,
   TriangleAlert,
   Unplug,
 } from "lucide-react";
@@ -38,9 +37,6 @@ type Props = {
   onBuild: (deployment: Deployment) => void;
   onSetRunning: (id: string, running: boolean) => Promise<void>;
   onCreate: () => void;
-  onEdit: (deployment: Deployment) => void;
-  onDelete: (deployment: Deployment) => void;
-  onHistory: (deployment: Deployment) => void;
 };
 
 const STATUS_VARIANT: Record<DeploymentStatus, "default" | "secondary" | "outline"> = {
@@ -67,17 +63,11 @@ function DeploymentRow({
   busy,
   onBuild,
   onToggle,
-  onEdit,
-  onDelete,
-  onHistory,
 }: {
   deployment: Deployment;
   busy: boolean;
   onBuild: () => void;
   onToggle: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-  onHistory: () => void;
 }) {
   const settled =
     deployment.active_release_id !== null &&
@@ -88,7 +78,13 @@ function DeploymentRow({
     <div className="flex items-center gap-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate font-mono text-sm">{deployment.name}</span>
+          <Link
+            to="/deployment/$id"
+            params={{ id: deployment.id }}
+            className="truncate font-mono text-sm hover:underline"
+          >
+            {deployment.name}
+          </Link>
           <Badge variant={STATUS_VARIANT[deployment.status]}>
             {SETTLING.has(deployment.status) && (
               <RotateCw className="mr-1 size-3 animate-spin" />
@@ -131,33 +127,6 @@ function DeploymentRow({
           {running ? <Square className="size-4" /> : <Play className="size-4" />}
         </Button>
         <Button
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground size-8"
-          onClick={onHistory}
-          aria-label={`Release history for ${deployment.name}`}
-        >
-          <History className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground size-8"
-          onClick={onEdit}
-          aria-label={`Edit ${deployment.name}`}
-        >
-          <Pencil className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground hover:text-destructive size-8"
-          onClick={onDelete}
-          aria-label={`Delete ${deployment.name}`}
-        >
-          <Trash2 className="size-4" />
-        </Button>
-        <Button
           size="sm"
           variant="outline"
           disabled={!deployment.source}
@@ -166,6 +135,20 @@ function DeploymentRow({
         >
           <Hammer className="size-3.5" />
           Build
+        </Button>
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground size-8"
+        >
+          <Link
+            to="/deployment/$id"
+            params={{ id: deployment.id }}
+            aria-label={`Open ${deployment.name}`}
+          >
+            <ChevronRight className="size-4" />
+          </Link>
         </Button>
       </div>
     </div>
@@ -180,9 +163,6 @@ export function DeploymentsCard({
   onBuild,
   onSetRunning,
   onCreate,
-  onEdit,
-  onDelete,
-  onHistory,
 }: Props) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -245,9 +225,6 @@ export function DeploymentsCard({
             busy={busy === deployment.id}
             onBuild={() => onBuild(deployment)}
             onToggle={() => toggle(deployment)}
-            onEdit={() => onEdit(deployment)}
-            onDelete={() => onDelete(deployment)}
-            onHistory={() => onHistory(deployment)}
           />
         ))}
       </div>

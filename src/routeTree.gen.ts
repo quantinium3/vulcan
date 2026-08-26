@@ -11,10 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CommandCenterRouteImport } from './routes/command-center'
-import { Route as DeploymentRouteImport } from './routes/deployment'
 import { Route as PackageRouteImport } from './routes/package'
 import { Route as ParameterRouteImport } from './routes/parameter'
 import { Route as ProxyRouteImport } from './routes/proxy'
+import { Route as DeploymentIndexRouteImport } from './routes/deployment.index'
+import { Route as DeploymentIdRouteImport } from './routes/deployment.$id'
 import { Route as ServerNewRouteImport } from './routes/server/new'
 
 const IndexRoute = IndexRouteImport.update({
@@ -25,11 +26,6 @@ const IndexRoute = IndexRouteImport.update({
 const CommandCenterRoute = CommandCenterRouteImport.update({
   id: '/command-center',
   path: '/command-center',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DeploymentRoute = DeploymentRouteImport.update({
-  id: '/deployment',
-  path: '/deployment',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PackageRoute = PackageRouteImport.update({
@@ -47,6 +43,16 @@ const ProxyRoute = ProxyRouteImport.update({
   path: '/proxy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeploymentIndexRoute = DeploymentIndexRouteImport.update({
+  id: '/deployment/',
+  path: '/deployment/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeploymentIdRoute = DeploymentIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => DeploymentRoute,
+} as any)
 const ServerNewRoute = ServerNewRouteImport.update({
   id: '/server/new',
   path: '/server/new',
@@ -56,69 +62,75 @@ const ServerNewRoute = ServerNewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/command-center': typeof CommandCenterRoute
-  '/deployment': typeof DeploymentRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
   '/proxy': typeof ProxyRoute
+  '/deployment/$id': typeof DeploymentIdRoute
   '/server/new': typeof ServerNewRoute
+  '/deployment/': typeof DeploymentIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/command-center': typeof CommandCenterRoute
-  '/deployment': typeof DeploymentRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
   '/proxy': typeof ProxyRoute
+  '/deployment/$id': typeof DeploymentIdRoute
   '/server/new': typeof ServerNewRoute
+  '/deployment': typeof DeploymentIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/command-center': typeof CommandCenterRoute
-  '/deployment': typeof DeploymentRoute
   '/package': typeof PackageRoute
   '/parameter': typeof ParameterRoute
   '/proxy': typeof ProxyRoute
+  '/deployment/$id': typeof DeploymentIdRoute
   '/server/new': typeof ServerNewRoute
+  '/deployment/': typeof DeploymentIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/command-center'
-    | '/deployment'
     | '/package'
     | '/parameter'
     | '/proxy'
+    | '/deployment/$id'
     | '/server/new'
+    | '/deployment/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/command-center'
-    | '/deployment'
     | '/package'
     | '/parameter'
     | '/proxy'
+    | '/deployment/$id'
     | '/server/new'
+    | '/deployment'
   id:
     | '__root__'
     | '/'
     | '/command-center'
-    | '/deployment'
     | '/package'
     | '/parameter'
     | '/proxy'
+    | '/deployment/$id'
     | '/server/new'
+    | '/deployment/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CommandCenterRoute: typeof CommandCenterRoute
-  DeploymentRoute: typeof DeploymentRoute
   PackageRoute: typeof PackageRoute
   ParameterRoute: typeof ParameterRoute
   ProxyRoute: typeof ProxyRoute
   ServerNewRoute: typeof ServerNewRoute
+  DeploymentIndexRoute: typeof DeploymentIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -135,13 +147,6 @@ declare module '@tanstack/react-router' {
       path: '/command-center'
       fullPath: '/command-center'
       preLoaderRoute: typeof CommandCenterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/deployment': {
-      id: '/deployment'
-      path: '/deployment'
-      fullPath: '/deployment'
-      preLoaderRoute: typeof DeploymentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/package': {
@@ -165,6 +170,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProxyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/deployment/': {
+      id: '/deployment/'
+      path: '/deployment'
+      fullPath: '/deployment/'
+      preLoaderRoute: typeof DeploymentIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/deployment/$id': {
+      id: '/deployment/$id'
+      path: '/$id'
+      fullPath: '/deployment/$id'
+      preLoaderRoute: typeof DeploymentIdRouteImport
+      parentRoute: typeof DeploymentRoute
+    }
     '/server/new': {
       id: '/server/new'
       path: '/server/new'
@@ -178,11 +197,11 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CommandCenterRoute: CommandCenterRoute,
-  DeploymentRoute: DeploymentRoute,
   PackageRoute: PackageRoute,
   ParameterRoute: ParameterRoute,
   ProxyRoute: ProxyRoute,
   ServerNewRoute: ServerNewRoute,
+  DeploymentIndexRoute: DeploymentIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
