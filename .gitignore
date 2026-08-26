@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Rust build output (rust-analyzer flycheck creates one at the repo root)
+target

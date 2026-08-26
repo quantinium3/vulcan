@@ -2,9 +2,9 @@
 set -euo pipefail
 
 DOCKER_INSTALL_URL='https://get.docker.com'
-BINARY_BASE_URL='https://github.com/quantinium3/arges/releases/download/v0.2.1'
-BINARY_SHA256_X86_64='17914473625fb5c9141c2d5bede11eb4883a9c1658d1c47cf496712eb863c73e'
-BINARY_SHA256_AARCH64='a74d79db99a7af8a8795f0a5f75ba1cee347259caed74b2049a57b8696b82f5f'
+BINARY_BASE_URL='https://github.com/quantinium3/arges/releases/download/v0.3.5'
+BINARY_SHA256_X86_64='729427f91145cf1ee821e3e1ca1c4fa6ec37b9d25333f9487fc92551848b4aa6'
+BINARY_SHA256_AARCH64='aa9ddf7943df3e666c4ecd4f734b8510d3b1d6f53226dcadbce4e69590420d32'
 SERVICE_NAME='arges'
 SOCKET_PATH='/run/arges/arges.sock'
 CONFIG_DIR='/etc/arges'
@@ -167,6 +167,9 @@ install_binary() {
     echo "installed /usr/local/bin/$SERVICE_NAME"
 }
 
+# TODO: migrate to the TPM-sealed systemd credential the upstream unit uses
+# (LoadCredentialEncrypted + Environment=ARGES_MASTER_KEY_PATH=%d/master.key)
+# instead of this plain key file, and sort out an off-box backup first.
 write_master_key() {
     if priv test -e "$MASTER_KEY_PATH"; then
         echo "master key already present at $MASTER_KEY_PATH, leaving it alone"
@@ -196,6 +199,7 @@ write_unit() {
 Description=Arges agent
 After=network-online.target
 Wants=network-online.target
+After=docker.service
 
 [Service]
 Type=exec
