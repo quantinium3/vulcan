@@ -34,3 +34,15 @@ export function realDisks(disks: Disk[]): Disk[] {
 
   return deduped.length > 0 ? deduped : disks;
 }
+
+export function dedupeFilesystems<T extends { mount_point: string }>(
+  series: T[],
+  disks: Disk[] | null,
+): T[] {
+  if (!disks || disks.length === 0) return series;
+
+  const keep = new Set(realDisks(disks).map((disk) => disk.mount_point));
+  const filtered = series.filter((entry) => keep.has(entry.mount_point));
+
+  return filtered.length > 0 ? filtered : series;
+}

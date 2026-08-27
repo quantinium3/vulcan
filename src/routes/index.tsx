@@ -29,6 +29,8 @@ function Index() {
     refreshVersion();
   }
 
+  const disks = state.status === "ready" ? state.sysinfo.disks : null;
+
   if (!loaded) return null;
 
   if (servers.length === 0) {
@@ -48,13 +50,6 @@ function Index() {
 
       <StatTiles state={state} />
 
-      <ServerMetricsCard
-        state={metrics.state}
-        range={metrics.range}
-        onRangeChange={metrics.setRange}
-        refresh={metrics.refresh}
-      />
-
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <ServerOverview />
         <SystemInfoCard state={state} refresh={refresh} version={version} />
@@ -67,9 +62,21 @@ function Index() {
         onSetEnabled={services.setEnabled}
       />
 
-      <StorageTrendCard state={metrics.state} range={metrics.range} refresh={metrics.refresh} />
-
       <DisksCard state={state} refresh={refresh} />
+
+      <ServerMetricsCard
+        state={metrics.state}
+        range={metrics.range}
+        onRangeChange={metrics.setRange}
+        refresh={metrics.refresh}
+      />
+
+      <StorageTrendCard
+        state={metrics.state}
+        range={metrics.range}
+        refresh={metrics.refresh}
+        disks={disks}
+      />
     </div>
   );
 }

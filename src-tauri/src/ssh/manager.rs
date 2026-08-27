@@ -9,12 +9,12 @@ use base64::Engine;
 use russh::client::{self, AuthResult, Config, Handle, Msg};
 use russh::ChannelWriteHalf;
 use russh::keys::{load_secret_key, HashAlg, PrivateKeyWithHashAlg};
-use russh::{ChannelMsg, Disconnect};
+use russh::{Channel, ChannelMsg, Disconnect};
 use serde::de::DeserializeOwned;
 use sqlx::SqlitePool;
 use tauri::{AppHandle, Emitter};
 use tokio::net::TcpListener;
-use tokio::sync::{mpsc, oneshot, watch, Mutex};
+use tokio::sync::{mpsc, oneshot, watch, Mutex, Semaphore};
 use tokio::time::sleep;
 
 use crate::db::provision_runs;
@@ -40,6 +40,9 @@ const MAX_BACKOFF_SECS: u64 = 30;
 const AGENT_SOCKET: &str = "/run/arges/arges.sock";
 const AGENT_TIMEOUT_SECS: u64 = 10;
 const MAX_LOG_BYTES: usize = 256 * 1024;
+const MAX_CONCURRENT_COMMANDS: usize = 3;
+const CHANNEL_OPEN_ATTEMPTS: usize = 4;
+const CHANNEL_OPEN_BACKOFF: Duration = Duration::from_millis(200);
 
 pub struct Tunnel {
     local_port: u16,
@@ -68,6 +71,7 @@ pub struct SshManager {
     streams: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
     shells: Arc<Mutex<HashMap<String, ChannelWriteHalf<Msg>>>>,
     log_streams: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
+    command_slots: Arc<Semaphore>,
 }
 
 enum Step {
@@ -105,6 +109,7 @@ impl SshManager {
             streams: Arc::new(Mutex::new(HashMap::new())),
             shells: Arc::new(Mutex::new(HashMap::new())),
             log_streams: Arc::new(Mutex::new(HashMap::new())),
+            command_slots: Arc::new(Semaphore::new(MAX_CONCURRENT_COMMANDS)),
         }
     }
 
@@ -299,12 +304,40 @@ impl SshManager {
         self.exec_command(command, None).await
     }
 
+    async fn open_session(handle: &Handle<SshHandler>) -> Result<Channel<Msg>> {
+        let mut last = None;
+
+        for attempt in 0..CHANNEL_OPEN_ATTEMPTS {
+            match handle.channel_open_session().await {
+                Ok(channel) => return Ok(channel),
+                Err(err) => {
+                    last = Some(err);
+                    if attempt + 1 < CHANNEL_OPEN_ATTEMPTS {
+                        sleep(CHANNEL_OPEN_BACKOFF * (attempt as u32 + 1)).await;
+                    }
+                }
+            }
+        }
+
+        match last {
+            Some(err) => Err(anyhow!(err)),
+            None => Err(anyhow!("the server refused a new channel")),
+        }
+    }
+
     async fn exec_command(
         &self,
         command: &str,
         stdin: Option<Vec<u8>>,
     ) -> Result<CommandOutput> {
         self.wait_until_connected(RUN_COMMAND_WAIT).await?;
+
+        let _slot = self
+            .command_slots
+            .clone()
+            .acquire_owned()
+            .await
+            .context("command queue closed")?;
 
         let handle = {
             let inner = self.inner.lock().await;
@@ -314,8 +347,7 @@ impl SshManager {
                 .ok_or_else(|| anyhow!("not connected"))?
         };
 
-        let mut channel = handle
-            .channel_open_session()
+        let mut channel = Self::open_session(&handle)
             .await
             .context("failed to open channel")?;
         channel
@@ -437,8 +469,7 @@ impl SshManager {
                 .ok_or_else(|| anyhow!("not connected"))?
         };
 
-        let channel = handle
-            .channel_open_session()
+        let channel = Self::open_session(&handle)
             .await
             .context("failed to open a shell channel")?;
 
@@ -608,8 +639,7 @@ impl SshManager {
                 .ok_or_else(|| anyhow!("not connected"))?
         };
 
-        let mut channel = handle
-            .channel_open_session()
+        let mut channel = Self::open_session(&handle)
             .await
             .context("failed to open a log channel")?;
 
@@ -829,8 +859,7 @@ impl SshManager {
             idle,
         } = job;
 
-        let mut channel = handle
-            .channel_open_session()
+        let mut channel = Self::open_session(&handle)
             .await
             .context("failed to open channel")?;
         channel

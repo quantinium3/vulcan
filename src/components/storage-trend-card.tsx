@@ -3,8 +3,10 @@ import { MetricChart } from "@/components/metric-chart";
 import { Fallback } from "@/components/sysinfo-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MetricsState } from "@/hooks/use-metrics";
+import { dedupeFilesystems } from "@/lib/disks";
 import { formatBytes } from "@/lib/format";
 import { formatWholePercent, type RangeId, usedFraction } from "@/lib/metrics";
+import type { Disk } from "@/types";
 
 const PRIMARY = "var(--chart-1)";
 
@@ -12,12 +14,13 @@ type Props = {
   state: MetricsState;
   range: RangeId;
   refresh: () => void;
+  disks: Disk[] | null;
 };
 
-export function StorageTrendCard({ state, range, refresh }: Props) {
+export function StorageTrendCard({ state, range, refresh, disks }: Props) {
   const pending = state.status === "loading";
   const ready = state.status === "ready" ? state : null;
-  const series = ready?.history.filesystems ?? [];
+  const series = dedupeFilesystems(ready?.history.filesystems ?? [], disks);
   const latest = ready?.snapshot.filesystems ?? [];
 
   return (
