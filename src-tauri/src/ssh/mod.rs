@@ -5,8 +5,8 @@ mod types;
 pub use manager::SshManager;
 pub use types::{
     AgentError, AgentLine, AgentPackage, AgentService, AgentVersion, Chunk, CommandOutput,
-    ConnectionStatus, Deployment, DeploymentInput, DeploymentRelease, ParameterDetail,
-    ParameterSummary,
+    ConnectionStatus, Deployment, DeploymentHistory, DeploymentInput, DeploymentRelease,
+    HostHistory, MetricsSnapshot, ParameterDetail, ParameterSummary,
     ParameterWrite, ProxyHost, ProxyHostInput, ProxyStatus, ReleaseResponse, RetentionResult,
     SysInfo, SystemUnit,
 };
@@ -222,6 +222,68 @@ pub async fn get_sysinfo(manager: State<'_, SshManager>) -> Result<SysInfo, Agen
         .agent_get("/api/sysinfo")
         .await
         .map_err(to_agent_err)
+}
+
+fn range_query(from: Option<i64>, to: Option<i64>, step: Option<i64>) -> String {
+    let mut parts = Vec::new();
+
+    if let Some(from) = from {
+        parts.push(format!("from={from}"));
+    }
+    if let Some(to) = to {
+        parts.push(format!("to={to}"));
+    }
+    if let Some(step) = step {
+        parts.push(format!("step={step}"));
+    }
+
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", parts.join("&"))
+    }
+}
+
+#[tauri::command]
+pub async fn get_metrics(manager: State<'_, SshManager>) -> Result<MetricsSnapshot, AgentError> {
+    ensure_connected(&manager)?;
+    manager
+        .agent_get("/api/metrics")
+        .await
+        .map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn get_metrics_history(
+    from: Option<i64>,
+    to: Option<i64>,
+    step: Option<i64>,
+    manager: State<'_, SshManager>,
+) -> Result<HostHistory, AgentError> {
+    ensure_connected(&manager)?;
+
+    let path = format!("/api/metrics/history{}", range_query(from, to, step));
+
+    manager.agent_get(&path).await.map_err(to_agent_err)
+}
+
+#[tauri::command]
+pub async fn get_deployment_metrics(
+    id: String,
+    from: Option<i64>,
+    to: Option<i64>,
+    step: Option<i64>,
+    manager: State<'_, SshManager>,
+) -> Result<DeploymentHistory, AgentError> {
+    ensure_connected(&manager)?;
+
+    let path = format!(
+        "{}/metrics{}",
+        deployment_path(&id),
+        range_query(from, to, step)
+    );
+
+    manager.agent_get(&path).await.map_err(to_agent_err)
 }
 
 #[tauri::command]

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Hammer,
   History,
+  Activity,
   Play,
   RotateCw,
   ScrollText,
@@ -15,6 +16,7 @@ import {
 import { BuildSheet } from "@/components/build-sheet";
 import { DeploymentForm } from "@/components/deployment-form";
 import { DeploymentLogs } from "@/components/deployment-logs";
+import { DeploymentMetrics } from "@/components/deployment-metrics";
 import { ReleasesSheet } from "@/components/releases-sheet";
 import { Fallback, LoadingRows } from "@/components/sysinfo-state";
 import {
@@ -228,6 +230,10 @@ function DeploymentDetail() {
       <Tabs defaultValue="settings" className="flex min-h-0 flex-1 flex-col">
         <TabsList>
           <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="metrics">
+            <Activity className="size-3.5" />
+            Metrics
+          </TabsTrigger>
           <TabsTrigger value="logs">
             <ScrollText className="size-3.5" />
             Logs
@@ -244,6 +250,10 @@ function DeploymentDetail() {
               />
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="metrics" className="min-h-0 flex-1">
+          <DeploymentMetrics deployment={state.deployment} />
         </TabsContent>
 
         <TabsContent value="logs" className="min-h-0 flex-1">

@@ -332,3 +332,98 @@ export type RetentionResult = {
   pruned_releases: number;
   garbage_collected: boolean;
 };
+
+export type HostSample = {
+  ts: number;
+  window_seconds: number;
+  cpu_percent: number;
+  memory_used: number;
+  memory_total: number;
+  swap_used: number;
+  swap_total: number;
+  load_one: number;
+  load_five: number;
+  load_fifteen: number;
+  network_rx_bytes: number;
+  network_tx_bytes: number;
+};
+
+export type FilesystemSample = {
+  ts: number;
+  mount_point: string;
+  total_bytes: number;
+  available_bytes: number;
+};
+
+export type DeploymentSample = {
+  name: string;
+  ts: number;
+  deployment_id: string;
+  window_seconds: number;
+  cpu_percent: number;
+  memory_used: number;
+  memory_limit: number | null;
+  network_rx_bytes: number;
+  network_tx_bytes: number;
+};
+
+export type MetricsSnapshot = {
+  host: HostSample | null;
+  filesystems: FilesystemSample[];
+  deployments: DeploymentSample[];
+  sample_interval: number;
+  retention: number;
+};
+
+export type HostPoint = {
+  ts: number;
+  cpu_percent: number;
+  cpu_percent_max: number;
+  memory_used: number;
+  memory_total: number;
+  swap_used: number;
+  swap_total: number;
+  load_one: number;
+  load_five: number;
+  load_fifteen: number;
+  network_rx_bps: number;
+  network_tx_bps: number;
+};
+
+export type FilesystemPoint = {
+  ts: number;
+  total_bytes: number;
+  available_bytes: number;
+};
+
+export type FilesystemSeries = {
+  mount_point: string;
+  points: FilesystemPoint[];
+};
+
+export type HostHistory = {
+  from: number;
+  to: number;
+  step: number;
+  host: HostPoint[];
+  filesystems: FilesystemSeries[];
+};
+
+export type DeploymentPoint = {
+  ts: number;
+  cpu_percent: number;
+  cpu_percent_max: number;
+  memory_used: number;
+  memory_limit: number | null;
+  network_rx_bps: number;
+  network_tx_bps: number;
+};
+
+export type DeploymentHistory = {
+  from: number;
+  to: number;
+  step: number;
+  deployment_id: string;
+  name: string;
+  points: DeploymentPoint[];
+};

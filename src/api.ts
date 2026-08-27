@@ -12,6 +12,9 @@ import type {
   AgentVersion,
   CommandOutput,
   ConnectionStatus,
+  DeploymentHistory,
+  HostHistory,
+  MetricsSnapshot,
   NewServer,
   ParameterDetail,
   ParameterSummary,
@@ -53,6 +56,14 @@ export const streamCommand = (runId: string, command: string) =>
 export const cancelStream = (runId: string) => invoke<boolean>("cancel_stream", { runId });
 
 export const getSysInfo = () => invoke<SysInfo>("get_sysinfo");
+
+export const getMetrics = () => invoke<MetricsSnapshot>("get_metrics");
+
+export const getMetricsHistory = (from: number, to: number, step?: number) =>
+  invoke<HostHistory>("get_metrics_history", { from, to, step });
+
+export const getDeploymentMetrics = (id: string, from: number, to: number, step?: number) =>
+  invoke<DeploymentHistory>("get_deployment_metrics", { id, from, to, step });
 
 export const getLastProvisionRun = (id: number) =>
   invoke<ProvisionRun | null>("get_last_provision_run", { id });

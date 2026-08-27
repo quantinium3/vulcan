@@ -406,3 +406,114 @@ pub struct RetentionResult {
     pub pruned_releases: i64,
     pub garbage_collected: bool,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HostSample {
+    pub ts: i64,
+    pub window_seconds: i64,
+    pub cpu_percent: f64,
+    pub memory_used: i64,
+    pub memory_total: i64,
+    pub swap_used: i64,
+    pub swap_total: i64,
+    pub load_one: f64,
+    pub load_five: f64,
+    pub load_fifteen: f64,
+    pub network_rx_bytes: i64,
+    pub network_tx_bytes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FilesystemSample {
+    pub ts: i64,
+    pub mount_point: String,
+    pub total_bytes: i64,
+    pub available_bytes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentSample {
+    pub name: String,
+    pub ts: i64,
+    pub deployment_id: String,
+    pub window_seconds: i64,
+    pub cpu_percent: f64,
+    pub memory_used: i64,
+    pub memory_limit: Option<i64>,
+    pub network_rx_bytes: i64,
+    pub network_tx_bytes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetricsSnapshot {
+    pub host: Option<HostSample>,
+    #[serde(default)]
+    pub filesystems: Vec<FilesystemSample>,
+    #[serde(default)]
+    pub deployments: Vec<DeploymentSample>,
+    pub sample_interval: i64,
+    pub retention: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HostPoint {
+    pub ts: i64,
+    pub cpu_percent: f64,
+    pub cpu_percent_max: f64,
+    pub memory_used: i64,
+    pub memory_total: i64,
+    pub swap_used: i64,
+    pub swap_total: i64,
+    pub load_one: f64,
+    pub load_five: f64,
+    pub load_fifteen: f64,
+    pub network_rx_bps: f64,
+    pub network_tx_bps: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FilesystemPoint {
+    pub ts: i64,
+    pub total_bytes: i64,
+    pub available_bytes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FilesystemSeries {
+    pub mount_point: String,
+    #[serde(default)]
+    pub points: Vec<FilesystemPoint>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HostHistory {
+    pub from: i64,
+    pub to: i64,
+    pub step: i64,
+    #[serde(default)]
+    pub host: Vec<HostPoint>,
+    #[serde(default)]
+    pub filesystems: Vec<FilesystemSeries>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentPoint {
+    pub ts: i64,
+    pub cpu_percent: f64,
+    pub cpu_percent_max: f64,
+    pub memory_used: i64,
+    pub memory_limit: Option<i64>,
+    pub network_rx_bps: f64,
+    pub network_tx_bps: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeploymentHistory {
+    pub from: i64,
+    pub to: i64,
+    pub step: i64,
+    pub deployment_id: String,
+    pub name: String,
+    #[serde(default)]
+    pub points: Vec<DeploymentPoint>,
+}
